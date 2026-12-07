@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#07111f">
+<title>FOREX AI PRO V3.0</title>
+<style>
+:root{--bg:#07111f;--panel:#101e31;--panel2:#14253b;--line:#243750;--text:#eaf2ff;--muted:#93a8c2;--green:#24d69a;--red:#ff657a;--gold:#f5c76a;--blue:#69a9ff}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 20% 0%,#132d4c 0,#07111f 42%);color:var(--text);font-family:Inter,system-ui,Arial,sans-serif}
+.wrap{max-width:1200px;margin:auto;padding:22px}.top{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:12px}.logo{width:46px;height:46px;border-radius:14px;background:linear-gradient(135deg,#27d6a0,#2377d9);display:grid;place-items:center;font-weight:900;color:#061322}.brand h1{font-size:20px;margin:0;letter-spacing:.5px}.sub{font-size:12px;color:var(--muted);margin-top:4px}
+.actions{display:flex;gap:9px;align-items:center}.btn{border:1px solid var(--line);background:var(--panel);color:var(--text);padding:11px 15px;border-radius:11px;font-weight:700}.btn.primary{background:#1769bd;border-color:#287ed1}.status{font-size:12px;color:var(--green);padding:8px 11px;border:1px solid #1b664e;border-radius:20px}
+.notice{margin:18px 0;padding:13px 15px;background:#332a19;border:1px solid #725b2b;color:#ffe1a0;border-radius:12px;font-size:13px;line-height:1.5}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:13px;margin:18px 0}.card{background:linear-gradient(145deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:16px;padding:17px;min-width:0}.label{color:var(--muted);font-size:12px}.value{font-size:25px;font-weight:800;margin-top:9px}.small{font-size:12px;color:var(--muted);margin-top:5px}
+.section{display:flex;justify-content:space-between;align-items:center;margin:24px 0 12px;gap:10px}.section h2{font-size:17px;margin:0}.tablebox{overflow:auto;border:1px solid var(--line);border-radius:15px;background:var(--panel)}table{width:100%;border-collapse:collapse;min-width:760px}th,td{text-align:left;padding:14px 13px;border-bottom:1px solid var(--line);font-size:13px}th{color:var(--muted);font-weight:600;background:#0c192a}tr:last-child td{border:0}.pair{font-weight:800}.pill{font-size:11px;font-weight:800;padding:6px 9px;border-radius:20px;display:inline-block}.buy{color:#8af3cb;background:#0c4939}.sell{color:#ff9eaa;background:#552331}.wait{color:#d4dfec;background:#29394d}
+.best{display:grid;grid-template-columns:1.2fr 2fr;gap:13px}.bestmain{display:flex;align-items:center;justify-content:space-between;gap:12px}.bestmain strong{font-size:24px}.levels{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.level{background:#0a1727;border-radius:11px;padding:12px}.level b{display:block;margin-top:6px;font-size:15px}
+.footer{color:var(--muted);font-size:11px;line-height:1.6;margin:24px 2px}.error{color:#ff9eaa;font-size:12px}
+@media(max-width:800px){.grid{grid-template-columns:repeat(2,1fr)}.best{grid-template-columns:1fr}.wrap{padding:15px}.value{font-size:22px}}
+@media(max-width:420px){.grid{gap:8px}.card{padding:13px}.brand h1{font-size:17px}}
+</style>
+</head>
+<body><main class="wrap">
+<header class="top">
+ <div class="brand"><div class="logo">FX</div><div><h1>FOREX AI PRO <span style="color:#69a9ff">V3.0</span></h1><div class="sub">MULTI-PAIR INTELLIGENT MARKET SCANNER</div></div></div>
+ <div class="actions"><span class="status" id="status">● SYSTEM READY</span><button class="btn primary" id="refresh">Refresh scan</button></div>
+</header>
+<div class="notice"><b>DEMO / ANALYSIS BUILD:</b> Signals are generated from Yahoo Finance data, which may be delayed and may differ from HFM prices. This dashboard does not place trades. MT5 execution is intentionally disabled until a secure demo-only bridge is installed and tested.</div>
+<section class="grid">
+ <div class="card"><div class="label">PAIRS MONITORED</div><div class="value" id="pairCount">7</div><div class="small">Major forex pairs</div></div>
+ <div class="card"><div class="label">BUY SIGNALS</div><div class="value" id="buyCount" style="color:var(--green)">—</div><div class="small">Qualified by indicator rules</div></div>
+ <div class="card"><div class="label">SELL SIGNALS</div><div class="value" id="sellCount" style="color:var(--red)">—</div><div class="small">Qualified by indicator rules</div></div>
+ <div class="card"><div class="label">EXECUTION MODE</div><div class="value" style="font-size:20px;color:var(--gold)">OFF</div><div class="small">Analysis only — no orders</div></div>
+</section>
+<div class="section"><h2>Best trading opportunity</h2><span class="small" id="scanTime">Waiting for first scan…</span></div>
+<section class="best">
+ <div class="card bestmain"><div><div class="label">TOP QUALIFIED SETUP</div><strong id="bestPair">—</strong><div class="small" id="bestMeta">No qualified setup yet</div></div><span class="pill wait" id="bestSignal">WAIT</span></div>
+ <div class="card"><div class="levels">
+  <div class="level"><div class="label">ENTRY</div><b id="bestEntry">—</b></div>
+  <div class="level"><div class="label">STOP LOSS</div><b id="bestSL">—</b></div>
+  <div class="level"><div class="label">TAKE PROFIT</div><b id="bestTP">—</b></div>
+ </div><div class="small" style="margin-top:12px">Planned risk/reward: 1:2 (indicator calculation, not a guaranteed outcome).</div></div>
+</section>
+<div class="section"><h2>All major pairs</h2><span class="small">15-minute completed candles</span></div>
+<div class="tablebox"><table><thead><tr><th>PAIR</th><th>PRICE</th><th>BIAS</th><th>BUY / SELL</th><th>RSI</th><th>ADX</th><th>CONFLUENCE</th><th>ENTRY / SL / TP</th></tr></thead><tbody id="rows"><tr><td colspan="8">Tap “Refresh scan” to load market data.</td></tr></tbody></table></div>
+<div class="section"><h2>System information</h2></div>
+<div class="card"><div class="label">DATA SOURCE</div><div style="font-weight:700;margin-top:6px">Yahoo Finance · Indicative / potentially delayed</div><div class="small" id="lastUpdated">No scan completed yet.</div><div class="error" id="errors"></div></div>
+<footer class="footer">FOREX AI PRO is an indicator-based research tool, not a financial adviser or a profit guarantee. Forex trading involves substantial risk. Verify quotes, spread, execution rules and all levels on HFM before acting. Never enable automated orders on a live account without extensive demo testing.</footer>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+function fmt(v){return v===null||v===undefined?"—":Number(v).toFixed(String(v).includes(".")?5:2)}
+function pill(d){return `<span class="pill ${d==="BUY"?"buy":d==="SELL"?"sell":"wait"}">${d}</span>`}
+async function scan(){
+ $("status").textContent="● SCANNING"; $("status").style.color="#f5c76a";
+ $("refresh").disabled=true;
+ try{
+  const res=await fetch("/api/scan",{cache:"no-store"});
+  if(!res.ok)throw new Error("Scan request failed ("+res.status+")");
+  const data=await res.json(), rows=data.results||[];
+  $("pairCount").textContent=rows.length||7;
+  $("buyCount").textContent=rows.filter(x=>x.direction==="BUY").length;
+  $("sellCount").textContent=rows.filter(x=>x.direction==="SELL").length;
+  $("rows").innerHTML=rows.length?rows.map(x=>`<tr>
+   <td class="pair">${x.pair}</td><td>${x.price}</td><td>${pill(x.direction)}</td>
+   <td>${x.buy_score} / ${x.sell_score}</td><td>${x.rsi}</td><td>${x.adx}</td><td>${x.confluence}</td>
+   <td>${x.entry===null?"—":`${x.entry} / ${x.stop_loss} / ${x.take_profit}`}</td></tr>`).join(""):`<tr><td colspan="8">No valid market data returned.</td></tr>`;
+  const b=data.best_opportunity;
+  $("bestPair").textContent=b?b.pair:"NO SETUP";
+  $("bestSignal").outerHTML=pill(b?b.direction:"WAIT");
+  $("bestMeta").textContent=b?`Confluence ${b.confluence} · RSI ${b.rsi} · ADX ${b.adx}`:"No setup passed the current rules.";
+  $("bestEntry").textContent=b?b.entry:"—"; $("bestSL").textContent=b?b.stop_loss:"—"; $("bestTP").textContent=b?b.take_profit:"—";
+  const when=new Date(data.generated_at);
+  $("scanTime").textContent="Updated "+when.toLocaleTimeString();
+  $("lastUpdated").textContent="Scan time: "+when.toLocaleString()+" · "+data.data_source;
+  $("errors").textContent=(data.errors||[]).map(e=>e.pair+": "+e.error).join(" | ");
+  $("status").textContent="● SYSTEM ONLINE"; $("status").style.color="#24d69a";
+ }catch(e){$("status").textContent="● SCAN ERROR";$("status").style.color="#ff657a";$("errors").textContent=e.message}
+ finally{$("refresh").disabled=false}
+}
+$("refresh").addEventListener("click",scan);
+scan();
+</script></body></html>
