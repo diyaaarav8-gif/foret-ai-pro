@@ -6,7 +6,6 @@ from fastapi.staticfiles import StaticFiles
 from scanner import scan_all
 
 app = FastAPI(title="FOREX AI PRO V3.0", version="3.0.0")
-app.mount("/static", StaticFiles(directory="static"), name="static")
 
 BRIDGE_TOKEN = os.getenv("BRIDGE_TOKEN", "")
 
