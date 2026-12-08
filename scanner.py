@@ -10,7 +10,14 @@ PAIRS = {
     "USD/CHF": "USDCHF=X",
     "USD/CAD": "USDCAD=X",
     "AUD/USD": "AUDUSD=X",
-    "NZD/USD": "NZDUSD=X",
+    "EUR/GBP": "EURGBP=X",
+    "EUR/JPY": "EURJPY=X",
+    "GBP/JPY": "GBPJPY=X",
+    "AUD/JPY": "AUDJPY=X",
+    "NZD/JPY": "NZDJPY=X",
+    "EUR/CHF": "EURCHF=X",
+    "GBP/CHF": "GBPCHF=X",
+    "EUR/AUD": "EURAUD=X",
 }
 
 TIMEFRAME = "15m"
