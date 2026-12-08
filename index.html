@@ -67,7 +67,45 @@ async function scan(){
    <td>${x.entry===null?"—":`${x.entry} / ${x.stop_loss} / ${x.take_profit}`}</td></tr>`).join(""):`<tr><td colspan="8">No valid market data returned.</td></tr>`;
   const b=data.best_opportunity;
   
-const signal = $("bestSignal");
+const signal = $("bestSignal");if (b) {
+  const signalKey = [
+    b.pair || b.symbol || "",
+    b.direction || "",
+    b.entry ?? "",
+    b.stop_loss ?? "",
+    b.take_profit ?? ""
+  ].join("|");
+
+  const previous = localStorage.getItem("forexAiProLastSignal");
+
+  if (signalKey !== previous) {
+    localStorage.setItem("forexAiProLastSignal", signalKey);
+
+    if ("Notification" in window &&
+        Notification.permission === "granted") {
+
+      const nigeriaTime = new Intl.DateTimeFormat(
+        "en-NG",
+        {
+          timeZone: "Africa/Lagos",
+          hour: "2-digit",
+          minute: "2-digit"
+        }
+      ).format(new Date());
+
+      new Notification(
+        "FOREX AI PRO 🚀 " + b.direction,
+        {
+          body:
+            (b.pair || b.symbol || "Forex pair") +
+            "\nEntry: " + (b.entry ?? "See dashboard") +
+            "\nNigeria Time: " + nigeriaTime,
+          tag: "forex-ai-pro-signal"
+        }
+      );
+    }
+  }
+}
 
 signal.textContent = b ? b.direction : "WAIT";
 signal.className = "pill " + (b ? b.direction.toLowerCase() : "wait");
