@@ -12,7 +12,7 @@ BRIDGE_TOKEN = os.getenv("BRIDGE_TOKEN", "")
 
 @app.get("/", response_class=HTMLResponse)
 def home():
-    with open("index.html", "r", encoding="utf-8") as f: as f:
+    with open("index.html", "r", encoding="utf-8") as f:
         return f.read()
 
 @app.get("/api/health")
