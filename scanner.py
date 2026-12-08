@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 import numpy as np
 import pandas as pd
 import yfinance as yf
@@ -132,7 +132,12 @@ def analyze_pair(pair, ticker):
             target = price - risk * RISK_REWARD
         entry = price
 
-    digits = 3 if "JPY" in pair else 5
+            entry_time = pd.Timestamp(df.index[-2]) + pd.Timedelta(minutes=15)
+
+        if entry_time.tzinfo is None:
+            entry_time = entry_time.tz_localize("UTC")
+
+        entry_time_lagos = entry_time.tz_convert("Africa/Lagos")
     return {
         "pair": pair,
         "ticker": ticker,
@@ -144,7 +149,8 @@ def analyze_pair(pair, ticker):
         "confidence_score": int(round(max(buy, sell) / 5 * 100)),
         "confidence_label": "indicator confluence, not win probability",
         "rsi": round(rsi, 2),
-        "adx": round(adx, 2),
+                    "entry_time_utc": entry_time.isoformat(),
+            "entry_time_local": entry_time_lagos.strftime("%Y-%m-%d %H:%M:%S"),
         "atr": round(atr, digits),
         "entry": round(entry, digits) if entry is not None else None,
         "stop_loss": round(stop, digits) if stop is not None else None,
