@@ -1,38 +1,117 @@
 import os
+from pathlib import Path
 from datetime import datetime, timezone
-from fastapi import FastAPI, Header, HTTPException
+
+from fastapi import FastAPI, HTTPException
 from fastapi.responses import HTMLResponse
-from fastapi.staticfiles import StaticFiles
-from scanner import scan_all
 
-app = FastAPI(title="FOREX AI PRO V3.0", version="3.0.0")
+from scanner import scan_all, PAIRS, TIMEFRAME
 
-BRIDGE_TOKEN = os.getenv("BRIDGE_TOKEN", "")
+# ==========================================
+# FOREX AI PRO V4.1
+# ==========================================
+
+APP_VERSION = "4.1.0"
+BASE_DIR = Path(__file__).resolve().parent
+
+app = FastAPI(
+    title="FOREX AI PRO V4.1",
+    description="Multi-Pair Intelligent Forex Market Scanner",
+    version=APP_VERSION
+)
+
+# ==========================================
+# DASHBOARD
+# ==========================================
 
 @app.get("/", response_class=HTMLResponse)
 def home():
-    with open("index.html", "r", encoding="utf-8") as f:
-        return f.read()
+
+    html_file = BASE_DIR / "index.html"
+
+    if not html_file.exists():
+        raise HTTPException(
+            status_code=404,
+            detail="Dashboard file not found"
+        )
+
+    return html_file.read_text(encoding="utf-8")
+
+
+# ==========================================
+# SYSTEM HEALTH
+# ==========================================
 
 @app.get("/api/health")
 def health():
+
+    now = datetime.now(timezone.utc)
+
     return {
         "status": "online",
-        "name": "FOREX AI PRO V3.0",
-        "utc": datetime.now(timezone.utc).isoformat(),
+        "name": "FOREX AI PRO V4.1",
+        "version": APP_VERSION,
+        "utc": now.isoformat(),
+        "timeframe": TIMEFRAME,
+        "pairs_monitored": len(PAIRS),
+        "execution_enabled": False,
         "trading_execution": "DISABLED",
+        "mode": "ANALYSIS ONLY",
+        "data_source": "Yahoo Finance"
     }
 
-@app.get("/api/scan")
-def scan():
-    return scan_all()
 
-@app.get("/api/bridge/status")
-def bridge_status(x_bridge_token: str = Header(default="")):
-    if not BRIDGE_TOKEN or x_bridge_token != BRIDGE_TOKEN:
-        raise HTTPException(status_code=401, detail="Unauthorized bridge")
+# ==========================================
+# FOREX MARKET SCANNER
+# ==========================================
+
+@app.get("/api/scan")
+def scan(force: bool = False):
+
+    try:
+
+        result = scan_all(force=force)
+
+        return result
+
+    except Exception as error:
+
+        raise HTTPException(
+            status_code=500,
+            detail=f"Scanner error: {str(error)}"
+        )
+
+
+# ==========================================
+# SYSTEM INFORMATION
+# ==========================================
+
+@app.get("/api/info")
+def system_info():
+
     return {
-        "connected": True,
-        "execution_enabled": False,
-        "message": "Signal monitoring only. No orders can be placed by this build."
+        "product": "FOREX AI PRO V4.1",
+        "version": APP_VERSION,
+        "pairs": list(PAIRS.keys()),
+        "total_pairs": len(PAIRS),
+        "timeframe": TIMEFRAME,
+        "scanner": "ACTIVE",
+        "execution": "DISABLED",
+        "mode": "INDEPENDENT SIGNAL GENERATION",
+        "market_data": "Yahoo Finance",
+        "timezone": "Africa/Lagos"
+    }
+
+
+# ==========================================
+# ROOT STATUS
+# ==========================================
+
+@app.get("/api")
+def api_status():
+
+    return {
+        "message": "FOREX AI PRO V4.1 API is running",
+        "status": "online",
+        "execution_enabled": False
     }
