@@ -1,14 +1,16 @@
+
 import os
 from pathlib import Path
 from datetime import datetime, timezone
 
 from fastapi import FastAPI, HTTPException
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, FileResponse
 
 from scanner import scan_all, PAIRS, TIMEFRAME
 
 # ==========================================
 # FOREX AI PRO V4.1
+# ANDROID PWA SUPPORT
 # ==========================================
 
 APP_VERSION = "4.1.0"
@@ -26,7 +28,6 @@ app = FastAPI(
 
 @app.get("/", response_class=HTMLResponse)
 def home():
-
     html_file = BASE_DIR / "index.html"
 
     if not html_file.exists():
@@ -39,12 +40,40 @@ def home():
 
 
 # ==========================================
+# ANDROID PWA FILES
+# ==========================================
+
+@app.get("/manifest.json")
+def web_app_manifest():
+    return FileResponse(
+        BASE_DIR / "manifest.json",
+        media_type="application/manifest+json"
+    )
+
+
+@app.get("/service-worker.js")
+def service_worker():
+    return FileResponse(
+        BASE_DIR / "service-worker.js",
+        media_type="application/javascript",
+        headers={"Service-Worker-Allowed": "/"}
+    )
+
+
+@app.get("/icon.svg")
+def app_icon():
+    return FileResponse(
+        BASE_DIR / "icon.svg",
+        media_type="image/svg+xml"
+    )
+
+
+# ==========================================
 # SYSTEM HEALTH
 # ==========================================
 
 @app.get("/api/health")
 def health():
-
     now = datetime.now(timezone.utc)
 
     return {
@@ -67,15 +96,11 @@ def health():
 
 @app.get("/api/scan")
 def scan(force: bool = False):
-
     try:
-
         result = scan_all(force=force)
-
         return result
 
     except Exception as error:
-
         raise HTTPException(
             status_code=500,
             detail=f"Scanner error: {str(error)}"
@@ -88,7 +113,6 @@ def scan(force: bool = False):
 
 @app.get("/api/info")
 def system_info():
-
     return {
         "product": "FOREX AI PRO V4.1",
         "version": APP_VERSION,
@@ -109,7 +133,6 @@ def system_info():
 
 @app.get("/api")
 def api_status():
-
     return {
         "message": "FOREX AI PRO V4.1 API is running",
         "status": "online",
