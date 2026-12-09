@@ -1,0 +1,21 @@
+
+{
+  "id": "/",
+  "name": "FOREX AI PRO V4.1",
+  "short_name": "FOREX AI PRO",
+  "description": "Multi-Pair Intelligent Forex Market Scanner",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#07111f",
+  "theme_color": "#07111f",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
