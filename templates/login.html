@@ -1,1 +1,315 @@
 
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#080d18">
+<title>FOREX AI PRO V4.2 | Login</title>
+
+<style>
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    background: #080d18;
+    color: #ffffff;
+    font-family: Arial, sans-serif;
+}
+
+.container {
+    width: 100%;
+    max-width: 420px;
+    padding: 35px 28px;
+    background: #111a2b;
+    border: 1px solid #26344c;
+    border-radius: 18px;
+    box-shadow: 0 15px 45px #0008;
+}
+
+.logo {
+    text-align: center;
+    font-size: 29px;
+    font-weight: bold;
+    color: #20d69b;
+    margin-bottom: 8px;
+}
+
+.subtitle {
+    text-align: center;
+    color: #9ba9bd;
+    font-size: 13px;
+    margin-bottom: 30px;
+}
+
+h2 {
+    text-align: center;
+    margin-bottom: 25px;
+}
+
+label {
+    display: block;
+    margin: 16px 0 8px;
+    color: #cbd5e1;
+    font-size: 14px;
+}
+
+input {
+    width: 100%;
+    padding: 14px;
+    border: 1px solid #34435c;
+    border-radius: 9px;
+    outline: none;
+    background: #091222;
+    color: white;
+    font-size: 15px;
+}
+
+input:focus {
+    border-color: #20d69b;
+}
+
+button {
+    width: 100%;
+    padding: 15px;
+    margin-top: 22px;
+    border: none;
+    border-radius: 9px;
+    background: #16bd88;
+    color: #06130f;
+    font-size: 16px;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+button:disabled {
+    opacity: 0.6;
+    cursor: wait;
+}
+
+.switch {
+    text-align: center;
+    margin-top: 22px;
+    color: #aab7ca;
+    font-size: 14px;
+}
+
+.switch a {
+    color: #20d69b;
+    cursor: pointer;
+    text-decoration: none;
+}
+
+.message {
+    display: none;
+    padding: 12px;
+    margin-top: 15px;
+    border-radius: 8px;
+    font-size: 13px;
+    text-align: center;
+    overflow-wrap: anywhere;
+}
+
+.error {
+    display: block;
+    background: #451b27;
+    color: #ffb4c0;
+}
+
+.success {
+    display: block;
+    background: #123b30;
+    color: #8df3c9;
+}
+
+.footer {
+    text-align: center;
+    margin-top: 28px;
+    color: #718096;
+    font-size: 11px;
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+    <div class="logo">FOREX AI PRO</div>
+    <div class="subtitle">V4.2 · Intelligent Forex Analysis</div>
+
+    <h2 id="formTitle">Welcome Back</h2>
+
+    <form id="authForm">
+
+        <label for="email">Email Address</label>
+        <input
+            type="email"
+            id="email"
+            placeholder="Enter your email"
+            autocomplete="email"
+            required
+        >
+
+        <label for="password">Password</label>
+        <input
+            type="password"
+            id="password"
+            placeholder="Enter your password"
+            autocomplete="current-password"
+            minlength="8"
+            required
+        >
+
+        <button type="submit" id="submitButton">
+            Sign In
+        </button>
+
+    </form>
+
+    <div id="message" class="message" role="status"></div>
+
+    <div class="switch">
+        <span id="switchText">Don't have an account?</span>
+        <a id="switchLink">Create Account</a>
+    </div>
+
+    <div class="footer">
+        FOREX AI PRO V4.2<br>
+        Analysis Only · Automated Trading Disabled
+    </div>
+
+</div>
+
+<script>
+const form = document.getElementById("authForm");
+const title = document.getElementById("formTitle");
+const button = document.getElementById("submitButton");
+const switchText = document.getElementById("switchText");
+const switchLink = document.getElementById("switchLink");
+const message = document.getElementById("message");
+const passwordInput = document.getElementById("password");
+
+let isRegister = false;
+
+function showMessage(text, type) {
+    message.textContent = text;
+    message.className = "message " + type;
+}
+
+switchLink.addEventListener("click", () => {
+    isRegister = !isRegister;
+
+    title.textContent = isRegister
+        ? "Create Account"
+        : "Welcome Back";
+
+    button.textContent = isRegister
+        ? "Create Account"
+        : "Sign In";
+
+    switchText.textContent = isRegister
+        ? "Already have an account?"
+        : "Don't have an account?";
+
+    switchLink.textContent = isRegister
+        ? "Sign In"
+        : "Create Account";
+
+    passwordInput.autocomplete = isRegister
+        ? "new-password"
+        : "current-password";
+
+    message.className = "message";
+    message.textContent = "";
+});
+
+form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+
+    const email = document.getElementById("email").value.trim();
+    const password = passwordInput.value;
+
+    if (isRegister && password.length < 8) {
+        showMessage(
+            "Password must contain at least 8 characters.",
+            "error"
+        );
+        return;
+    }
+
+    button.disabled = true;
+    button.textContent = "Please wait...";
+
+    message.className = "message";
+    message.textContent = "";
+
+    const endpoint = isRegister
+        ? "/api/register"
+        : "/api/login";
+
+    try {
+        const response = await fetch(endpoint, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            credentials: "same-origin",
+            body: JSON.stringify({
+                email: email,
+                password: password
+            })
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            let error = data.detail || "Something went wrong.";
+
+            if (Array.isArray(error)) {
+                error = error.map(item => item.msg).join(", ");
+            }
+
+            throw new Error(error);
+        }
+
+        showMessage(
+            isRegister
+                ? "Account created successfully!"
+                : "Login successful!",
+            "success"
+        );
+
+        const user = data.user;
+
+        if (!user) {
+            throw new Error("Account information was not returned.");
+        }
+
+        window.location.replace(
+            user.role === "admin"
+                ? "/admin"
+                : "/dashboard"
+        );
+
+    } catch (error) {
+        showMessage(error.message, "error");
+    } finally {
+        button.disabled = false;
+        button.textContent = isRegister
+            ? "Create Account"
+            : "Sign In";
+    }
+});
+</script>
+
+</body>
+</html>
+
