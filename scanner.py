@@ -1,281 +1,281 @@
 
-from datetime import datetime, timezone, timedelta
-from zoneinfo import ZoneInfo
-from threading import Lock
-from copy import deepcopy
-import time
+import copy
 import logging
+import threading
+import time
+
+from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
 
 import numpy as np
 import pandas as pd
 import yfinance as yf
 
 
-# =====================================================
-# FOREX AI PRO V4.2 - CONFIGURATION
-# =====================================================
+# ==========================================
+# FOREX AI PRO V4.2
+# COMPLETE SCANNER ENGINE
+# ==========================================
 
-PRODUCT_NAME = "FOREX AI PRO V4.2"
-
-PAIRS = {
-    "EUR/USD": "EURUSD=X",
-    "GBP/USD": "GBPUSD=X",
-    "USD/JPY": "USDJPY=X",
-    "USD/CHF": "USDCHF=X",
-    "USD/CAD": "USDCAD=X",
-    "AUD/USD": "AUDUSD=X",
-    "EUR/GBP": "EURGBP=X",
-    "EUR/JPY": "EURJPY=X",
-    "GBP/JPY": "GBPJPY=X",
-    "AUD/JPY": "AUDJPY=X",
-    "NZD/JPY": "NZDJPY=X",
-    "EUR/CHF": "EURCHF=X",
-    "GBP/CHF": "GBPCHF=X",
-    "EUR/AUD": "EURAUD=X",
-}
+APP_VERSION = "4.2.0"
 
 TIMEFRAME = "15m"
 EARLY_TIMEFRAME = "5m"
 
-PERIOD = "5d"
-EARLY_PERIOD = "5d"
+PAIRS = [
+    "EURUSD=X",
+    "GBPUSD=X",
+    "USDJPY=X",
+    "USDCHF=X",
+    "USDCAD=X",
+    "AUDUSD=X",
+    "NZDUSD=X",
+    "EURGBP=X",
+    "EURJPY=X",
+    "GBPJPY=X",
+    "EURCHF=X",
+    "AUDJPY=X",
+    "CADJPY=X",
+    "CHFJPY=X",
+]
 
-MIN_SCORE = 4
-RISK_REWARD = 2.0
+DATA_SOURCE = "Yahoo Finance"
 
-EARLY_ALERT_MINUTES = 10
-EARLY_ALERT_WINDOW_MINUTES = 2
+EXECUTION_ENABLED = False
+TRADING_MODE = "ANALYSIS ONLY"
 
-LAGOS = ZoneInfo("Africa/Lagos")
-NEW_YORK = ZoneInfo("America/New_York")
+CACHE_SECONDS = 60
+RATE_LIMIT_COOLDOWN = 180
 
-SCAN_CACHE_SECONDS = 60
-RATE_LIMIT_COOLDOWN_SECONDS = 180
+LAGOS_TZ = ZoneInfo("Africa/Lagos")
 
-logger = logging.getLogger("forex_ai_scanner")
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger("FOREX_AI_PRO_SCANNER")
 
-_cache_lock = Lock()
-_scan_lock = Lock()
+# ==========================================
+# CACHE AND THREAD CONTROL
+# ==========================================
 
-_cached_response = None
-_cached_at = 0.0
-_rate_limited_until = 0.0
+_data_cache = {}
+_cache_lock = threading.RLock()
 
+_scan_lock = threading.RLock()
 
-# =====================================================
-# TIME AND MARKET HOURS
-# =====================================================
+_rate_limit_until = 0
 
-def is_forex_market_open():
-    now_ny = datetime.now(timezone.utc).astimezone(NEW_YORK)
-
-    weekday = now_ny.weekday()
-    hour = now_ny.hour
-
-    if weekday == 5:
-        return False
-
-    if weekday == 6:
-        return hour >= 17
-
-    if weekday == 4:
-        return hour < 17
-
-    return True
+_last_scan = None
 
 
-def get_digits(pair):
-    return 3 if "JPY" in pair else 5
+# ==========================================
+# TIME FUNCTIONS
+# ==========================================
+
+def utc_now():
+    return datetime.now(timezone.utc)
 
 
-def next_15m_boundary(now=None):
-    now = now or datetime.now(timezone.utc)
-    now = now.astimezone(timezone.utc)
-
-    minute = (now.minute // 15 + 1) * 15
-
-    boundary = now.replace(second=0, microsecond=0)
-
-    if minute >= 60:
-        boundary = boundary.replace(minute=0) + timedelta(hours=1)
-    else:
-        boundary = boundary.replace(minute=minute)
-
-    return boundary
+def lagos_now():
+    return datetime.now(LAGOS_TZ)
 
 
-def timestamp_utc(value):
-    candle_time = pd.Timestamp(value)
-
-    if candle_time.tzinfo is None:
-        candle_time = candle_time.tz_localize("UTC")
-    else:
-        candle_time = candle_time.tz_convert("UTC")
-
-    return candle_time.to_pydatetime()
+def iso_now():
+    return utc_now().isoformat()
 
 
-# =====================================================
-# YAHOO FINANCE DATA EXTRACTION
-# =====================================================
+def market_timestamp():
+    return lagos_now().isoformat()
 
-def extract_ticker_frame(downloaded, ticker):
 
-    if downloaded is None or downloaded.empty:
-        return None
+# ==========================================
+# DATA DOWNLOAD ENGINE
+# ==========================================
 
-    if not isinstance(downloaded.columns, pd.MultiIndex):
+def download_market_data(pair, interval=TIMEFRAME):
 
-        required = {"Open", "High", "Low", "Close"}
+    global _rate_limit_until
 
-        if required.issubset(set(downloaded.columns)):
-            return downloaded.copy()
+    cache_key = (pair, interval)
 
-        return None
+    with _cache_lock:
 
-    for level in range(downloaded.columns.nlevels):
+        cached = _data_cache.get(cache_key)
 
-        try:
-            level_values = downloaded.columns.get_level_values(level)
+        if cached:
 
-            if ticker not in level_values:
-                continue
+            age = time.time() - cached["time"]
 
-            frame = downloaded.xs(
-                ticker,
-                axis=1,
-                level=level,
-                drop_level=True
+            if age < CACHE_SECONDS:
+                return cached["data"].copy()
+
+        if time.time() < _rate_limit_until:
+
+            if cached:
+                return cached["data"].copy()
+
+            logger.warning(
+                "Yahoo Finance cooldown active for %s",
+                pair
             )
 
-            if isinstance(frame.columns, pd.MultiIndex):
-                frame.columns = frame.columns.get_level_values(-1)
+            return None
 
-            required = {"Open", "High", "Low", "Close"}
+    period = "5d" if interval == "5m" else "30d"
 
-            if required.issubset(set(frame.columns)):
-                return frame.copy()
+    try:
 
-        except (KeyError, ValueError, TypeError):
-            continue
-
-    return None
-
-
-def clean_ohlc(frame):
-
-    if frame is None or frame.empty:
-        return None
-
-    required = ["Open", "High", "Low", "Close"]
-
-    if not all(column in frame.columns for column in required):
-        return None
-
-    result = frame[required].copy()
-
-    for column in required:
-        result[column] = pd.to_numeric(
-            result[column],
-            errors="coerce"
+        data = yf.download(
+            pair,
+            period=period,
+            interval=interval,
+            progress=False,
+            auto_adjust=False,
+            threads=False,
+            timeout=20
         )
 
-    result = result.replace(
-        [np.inf, -np.inf],
-        np.nan
-    ).dropna()
+        if data is None or data.empty:
+            logger.warning("No market data for %s", pair)
+            return None
 
-    result = result[
-        (result["High"] >= result["Low"])
-        & (result["Open"] > 0)
-        & (result["Close"] > 0)
-        & (result["High"] > 0)
-        & (result["Low"] > 0)
-    ]
+        if isinstance(data.columns, pd.MultiIndex):
 
-    return result if not result.empty else None
+            data.columns = data.columns.get_level_values(0)
+
+        data = data.loc[:, ~data.columns.duplicated()]
+
+        required = [
+            "Open",
+            "High",
+            "Low",
+            "Close",
+        ]
+
+        if not all(col in data.columns for col in required):
+            logger.warning("Invalid OHLC data for %s", pair)
+            return None
+
+        data = data.dropna(subset=required)
+
+        if len(data) < 50:
+            logger.warning("Insufficient candles for %s", pair)
+            return None
+
+        for column in required:
+            data[column] = pd.to_numeric(
+                data[column],
+                errors="coerce"
+            )
+
+        data = data.dropna(subset=required)
+
+        if len(data) < 50:
+            return None
+
+        with _cache_lock:
+
+            _data_cache[cache_key] = {
+                "time": time.time(),
+                "data": data.copy()
+            }
+
+            _rate_limit_until = 0
+
+        return data
+
+    except Exception as error:
+
+        error_text = str(error).lower()
+
+        if any(term in error_text for term in [
+            "rate limit",
+            "too many requests",
+            "429",
+        ]):
+
+            with _cache_lock:
+                _rate_limit_until = (
+                    time.time() + RATE_LIMIT_COOLDOWN
+                )
+
+            logger.warning(
+                "Yahoo Finance rate limit detected."
+            )
+
+        else:
+
+            logger.exception(
+                "Download failed for %s: %s",
+                pair,
+                error
+            )
+
+        with _cache_lock:
+
+            cached = _data_cache.get(cache_key)
+
+            if cached:
+                return cached["data"].copy()
+
+        return None
 
 
-# =====================================================
+# ==========================================
 # TECHNICAL INDICATORS
-# =====================================================
+# ==========================================
 
-def calculate_indicators(frame):
+def calculate_rsi(series, period=14):
 
-    df = frame.copy()
-
-    close = df["Close"]
-    high = df["High"]
-    low = df["Low"]
-
-    # EMA
-    df["EMA20"] = close.ewm(
-        span=20,
-        adjust=False
-    ).mean()
-
-    df["EMA50"] = close.ewm(
-        span=50,
-        adjust=False
-    ).mean()
-
-    # RSI
-    delta = close.diff()
+    delta = series.diff()
 
     gain = delta.clip(lower=0)
     loss = -delta.clip(upper=0)
 
     avg_gain = gain.ewm(
-        alpha=1 / 14,
+        alpha=1 / period,
         adjust=False
     ).mean()
 
     avg_loss = loss.ewm(
-        alpha=1 / 14,
+        alpha=1 / period,
         adjust=False
     ).mean()
 
     rs = avg_gain / avg_loss.replace(0, np.nan)
 
-    df["RSI"] = 100 - (100 / (1 + rs))
+    rsi = 100 - (100 / (1 + rs))
 
-    # MACD
-    ema12 = close.ewm(
-        span=12,
-        adjust=False
-    ).mean()
+    return rsi.fillna(50)
 
-    ema26 = close.ewm(
-        span=26,
-        adjust=False
-    ).mean()
 
-    df["MACD"] = ema12 - ema26
+def calculate_atr(data, period=14):
 
-    df["MACD_SIGNAL"] = df["MACD"].ewm(
-        span=9,
-        adjust=False
-    ).mean()
+    high = data["High"]
+    low = data["Low"]
+    close = data["Close"]
 
-    # ATR
     previous_close = close.shift(1)
 
-    true_range = pd.concat(
-        [
-            high - low,
-            (high - previous_close).abs(),
-            (low - previous_close).abs()
-        ],
-        axis=1
-    ).max(axis=1)
+    ranges = pd.concat([
+        high - low,
+        (high - previous_close).abs(),
+        (low - previous_close).abs()
+    ], axis=1)
 
-    df["ATR"] = true_range.ewm(
-        alpha=1 / 14,
+    true_range = ranges.max(axis=1)
+
+    return true_range.ewm(
+        alpha=1 / period,
         adjust=False
     ).mean()
 
-    # ADX
+
+def calculate_adx(data, period=14):
+
+    high = data["High"]
+    low = data["Low"]
+
     up_move = high.diff()
+
     down_move = -low.diff()
 
     plus_dm = pd.Series(
@@ -284,7 +284,7 @@ def calculate_indicators(frame):
             up_move,
             0
         ),
-        index=df.index
+        index=data.index
     )
 
     minus_dm = pd.Series(
@@ -293,694 +293,557 @@ def calculate_indicators(frame):
             down_move,
             0
         ),
-        index=df.index
+        index=data.index
     )
+
+    atr = calculate_atr(data, period)
 
     plus_di = (
         100 * plus_dm.ewm(
-            alpha=1 / 14,
+            alpha=1 / period,
             adjust=False
-        ).mean()
-        / df["ATR"].replace(0, np.nan)
+        ).mean() / atr.replace(0, np.nan)
     )
 
     minus_di = (
         100 * minus_dm.ewm(
-            alpha=1 / 14,
+            alpha=1 / period,
             adjust=False
-        ).mean()
-        / df["ATR"].replace(0, np.nan)
+        ).mean() / atr.replace(0, np.nan)
     )
+
+    denominator = (
+        plus_di + minus_di
+    ).replace(0, np.nan)
 
     dx = (
         100 * (plus_di - minus_di).abs()
-        / (plus_di + minus_di).replace(0, np.nan)
+        / denominator
     )
 
-    df["ADX"] = dx.ewm(
-        alpha=1 / 14,
+    return dx.ewm(
+        alpha=1 / period,
+        adjust=False
+    ).mean().fillna(0)
+
+
+def calculate_macd(series):
+
+    ema12 = series.ewm(
+        span=12,
         adjust=False
     ).mean()
 
-    return df
+    ema26 = series.ewm(
+        span=26,
+        adjust=False
+    ).mean()
+
+    macd = ema12 - ema26
+
+    signal = macd.ewm(
+        span=9,
+        adjust=False
+    ).mean()
+
+    histogram = macd - signal
+
+    return macd, signal, histogram
 
 
-# =====================================================
-# SIGNAL SCORING
-# =====================================================
+# ==========================================
+# INDICATOR ANALYSIS
+# ==========================================
 
-def score_latest_candle(df):
+def analyze_indicators(data):
 
-    df = df.replace(
-        [np.inf, -np.inf],
-        np.nan
-    ).dropna()
+    close = data["Close"]
 
-    if len(df) < 3:
-        raise ValueError("Insufficient indicator history")
+    ema9 = close.ewm(
+        span=9,
+        adjust=False
+    ).mean()
 
-    # Latest completed candle
-    current = df.iloc[-2]
+    ema21 = close.ewm(
+        span=21,
+        adjust=False
+    ).mean()
 
-    price = float(current["Close"])
-    ema20 = float(current["EMA20"])
-    ema50 = float(current["EMA50"])
-    rsi = float(current["RSI"])
-    macd = float(current["MACD"])
-    macd_signal = float(current["MACD_SIGNAL"])
-    atr = float(current["ATR"])
-    adx = float(current["ADX"])
+    ema50 = close.ewm(
+        span=50,
+        adjust=False
+    ).mean()
 
-    values = [
-        price,
-        ema20,
-        ema50,
-        rsi,
-        macd,
-        macd_signal,
-        atr,
-        adx
-    ]
+    rsi = calculate_rsi(close)
 
-    if not np.isfinite(values).all() or atr <= 0:
-        raise ValueError("Invalid indicator values")
+    macd, macd_signal, histogram = (
+        calculate_macd(close)
+    )
 
-    buy = 0
-    sell = 0
+    atr = calculate_atr(data)
 
-    if ema20 > ema50:
-        buy += 1
-    elif ema20 < ema50:
-        sell += 1
+    adx = calculate_adx(data)
 
-    if price > ema20:
-        buy += 1
-    elif price < ema20:
-        sell += 1
+    latest_close = float(close.iloc[-1])
 
-    if 50 < rsi < 68:
-        buy += 1
+    latest_rsi = float(rsi.iloc[-1])
 
-    if 32 < rsi < 50:
-        sell += 1
+    latest_ema9 = float(ema9.iloc[-1])
 
-    if macd > macd_signal:
-        buy += 1
-    elif macd < macd_signal:
-        sell += 1
+    latest_ema21 = float(ema21.iloc[-1])
 
-    if adx > 20 and ema20 > ema50:
-        buy += 1
+    latest_ema50 = float(ema50.iloc[-1])
 
-    if adx > 20 and ema20 < ema50:
-        sell += 1
+    latest_macd = float(macd.iloc[-1])
 
-    candle_time = timestamp_utc(df.index[-2])
+    latest_macd_signal = float(
+        macd_signal.iloc[-1]
+    )
 
-    recent = df.iloc[-12:-2]
+    latest_histogram = float(
+        histogram.iloc[-1]
+    )
 
-    if recent.empty:
-        raise ValueError("Insufficient recent candle history")
+    latest_atr = float(atr.iloc[-1])
 
-    return {
-        "price": price,
-        "ema20": ema20,
-        "ema50": ema50,
-        "rsi": rsi,
-        "atr": atr,
-        "adx": adx,
-        "buy": buy,
-        "sell": sell,
-        "candle_time": candle_time,
-        "recent_low": float(recent["Low"].min()),
-        "recent_high": float(recent["High"].max())
-    }
+    latest_adx = float(adx.iloc[-1])
 
+    buy_score = 0
+    sell_score = 0
 
-# =====================================================
-# ENTRY, STOP LOSS AND TAKE PROFIT
-# =====================================================
+    # EMA TREND
 
-def make_levels(pair, direction, values):
+    if latest_ema9 > latest_ema21:
+        buy_score += 20
 
-    price = values["price"]
-    atr = values["atr"]
+    elif latest_ema9 < latest_ema21:
+        sell_score += 20
+
+    if latest_close > latest_ema50:
+        buy_score += 15
+
+    elif latest_close < latest_ema50:
+        sell_score += 15
+
+    # RSI
+
+    if 50 < latest_rsi < 70:
+        buy_score += 15
+
+    elif 30 < latest_rsi < 50:
+        sell_score += 15
+
+    # MACD
+
+    if latest_macd > latest_macd_signal:
+        buy_score += 20
+
+    elif latest_macd < latest_macd_signal:
+        sell_score += 20
+
+    # MOMENTUM
+
+    if latest_histogram > 0:
+        buy_score += 10
+
+    elif latest_histogram < 0:
+        sell_score += 10
+
+    # TREND STRENGTH
+
+    if latest_adx >= 25:
+
+        if buy_score > sell_score:
+            buy_score += 20
+
+        elif sell_score > buy_score:
+            sell_score += 20
+
+    buy_score = min(buy_score, 100)
+    sell_score = min(sell_score, 100)
+
+    if buy_score >= 65 and buy_score > sell_score:
+        direction = "BUY"
+
+    elif sell_score >= 65 and sell_score > buy_score:
+        direction = "SELL"
+
+    else:
+        direction = "WAIT"
 
     if direction == "BUY":
 
-        stop = min(
-            price - 1.5 * atr,
-            values["recent_low"] - 0.1 * atr
-        )
+        entry = latest_close
 
-        risk = price - stop
-        target = price + risk * RISK_REWARD
+        stop_loss = entry - (latest_atr * 1.5)
+
+        take_profit = entry + (latest_atr * 3)
 
     elif direction == "SELL":
 
-        stop = max(
-            price + 1.5 * atr,
-            values["recent_high"] + 0.1 * atr
-        )
+        entry = latest_close
 
-        risk = stop - price
-        target = price - risk * RISK_REWARD
+        stop_loss = entry + (latest_atr * 1.5)
+
+        take_profit = entry - (latest_atr * 3)
 
     else:
-        return None, None, None
 
-    if risk <= 0:
-        return None, None, None
+        entry = latest_close
+        stop_loss = None
+        take_profit = None
 
-    digits = get_digits(pair)
+    return {
+        "direction": direction,
+        "buy_score": round(buy_score, 2),
+        "sell_score": round(sell_score, 2),
+        "confidence": round(
+            max(buy_score, sell_score), 2
+        ),
+        "rsi": round(latest_rsi, 2),
+        "ema9": round(latest_ema9, 6),
+        "ema21": round(latest_ema21, 6),
+        "ema50": round(latest_ema50, 6),
+        "macd": round(latest_macd, 6),
+        "macd_signal": round(
+            latest_macd_signal, 6
+        ),
+        "macd_histogram": round(
+            latest_histogram, 6
+        ),
+        "adx": round(latest_adx, 2),
+        "atr": round(latest_atr, 6),
+        "entry": round(entry, 6),
+        "stop_loss": (
+            round(stop_loss, 6)
+            if stop_loss is not None else None
+        ),
+        "take_profit": (
+            round(take_profit, 6)
+            if take_profit is not None else None
+        ),
+    }
 
-    return (
-        round(price, digits),
-        round(stop, digits),
-        round(target, digits)
-    )
 
-
-# =====================================================
+# ==========================================
 # MAIN 15-MINUTE ANALYSIS
-# =====================================================
+# ==========================================
 
-def analyze_pair(pair, ticker, raw=None):
-
-    if raw is None:
-        downloaded = yf.download(
-            ticker,
-            period=PERIOD,
-            interval=TIMEFRAME,
-            progress=False,
-            auto_adjust=False,
-            threads=False
-        )
-
-        raw = extract_ticker_frame(downloaded, ticker)
-
-    raw = clean_ohlc(raw)
-
-    if raw is None:
-        raise ValueError("No usable OHLC market data returned")
-
-    if len(raw) < 70:
-        raise ValueError(
-            f"Insufficient candles: {len(raw)}"
-        )
-
-    values = score_latest_candle(
-        calculate_indicators(raw)
-    )
-
-    buy = values["buy"]
-    sell = values["sell"]
-
-    market_open = is_forex_market_open()
-
-    direction = "WAIT"
-
-    if market_open:
-
-        if buy >= MIN_SCORE and buy > sell:
-            direction = "BUY"
-
-        elif sell >= MIN_SCORE and sell > buy:
-            direction = "SELL"
-
-    candle_time = values["candle_time"]
-
-    entry_time = candle_time + timedelta(minutes=15)
-
-    entry_time_lagos = entry_time.astimezone(LAGOS)
-
-    entry, stop, target = make_levels(
-        pair,
-        direction,
-        values
-    )
-
-    digits = get_digits(pair)
-
-    return {
-        "pair": pair,
-        "ticker": ticker,
-        "direction": direction,
-        "status": (
-            "CONFIRMED"
-            if direction in ("BUY", "SELL")
-            else "WAITING"
-        ),
-        "confirmed": direction in ("BUY", "SELL"),
-        "price": round(values["price"], digits),
-        "buy_score": buy,
-        "sell_score": sell,
-        "confluence": f"{max(buy, sell)}/5",
-        "confidence_score": int(
-            round(max(buy, sell) / 5 * 100)
-        ),
-        "confidence_label": "indicator confluence, not win probability",
-        "rsi": round(values["rsi"], 2),
-        "entry_time_utc": entry_time.isoformat(),
-        "entry_time_local": entry_time_lagos.strftime(
-            "%Y-%m-%d %H:%M:%S"
-        ),
-        "atr": round(values["atr"], digits),
-        "entry": entry,
-        "stop_loss": stop,
-        "take_profit": target,
-        "timeframe": TIMEFRAME,
-        "candle_time_utc": candle_time.isoformat(),
-        "market_open": market_open,
-        "data_source": "Yahoo Finance (indicative; may be delayed)",
-        "data_status": "OK"
-    }
-
-
-# =====================================================
-# 5-MINUTE EARLY MONITOR
-# =====================================================
-
-def analyze_early_pair(pair, ticker, raw, now_utc):
-
-    raw = clean_ohlc(raw)
-
-    if raw is None or len(raw) < 70:
-        raise ValueError(
-            "Insufficient 5-minute candles for early monitoring"
-        )
-
-    values = score_latest_candle(
-        calculate_indicators(raw)
-    )
-
-    buy = values["buy"]
-    sell = values["sell"]
-
-    direction = "WAIT"
-
-    if is_forex_market_open():
-
-        if buy >= MIN_SCORE and buy > sell:
-            direction = "BUY"
-
-        elif sell >= MIN_SCORE and sell > buy:
-            direction = "SELL"
-
-    next_entry = next_15m_boundary(now_utc)
-
-    minutes_until_entry = (
-        next_entry - now_utc
-    ).total_seconds() / 60.0
-
-    in_alert_window = (
-        EARLY_ALERT_MINUTES - EARLY_ALERT_WINDOW_MINUTES
-        <= minutes_until_entry
-        <= EARLY_ALERT_MINUTES + EARLY_ALERT_WINDOW_MINUTES
-    )
-
-    if direction == "WAIT" or not in_alert_window:
-        return None
-
-    entry, stop, target = make_levels(
-        pair,
-        direction,
-        values
-    )
-
-    if entry is None:
-        return None
-
-    digits = get_digits(pair)
-
-    next_entry_local = next_entry.astimezone(LAGOS)
-
-    return {
-        "pair": pair,
-        "ticker": ticker,
-        "direction": direction,
-        "status": "EARLY_ENTRY",
-        "confirmed": False,
-        "warning": (
-            "Early setup only. Recheck the market before entering; "
-            "the expected move and timing are not guaranteed."
-        ),
-        "price": round(values["price"], digits),
-        "buy_score": buy,
-        "sell_score": sell,
-        "confluence": f"{max(buy, sell)}/5",
-        "rsi": round(values["rsi"], 2),
-        "entry": entry,
-        "stop_loss": stop,
-        "take_profit": target,
-        "timeframe": TIMEFRAME,
-        "expected_entry_time_utc": next_entry.isoformat(),
-        "expected_entry_time_local": next_entry_local.strftime(
-            "%Y-%m-%d %H:%M:%S"
-        ),
-        "minutes_until_expected_entry": round(
-            minutes_until_entry, 1
-        ),
-        "monitor_timeframe": EARLY_TIMEFRAME,
-        "main_timeframe": TIMEFRAME,
-        "data_source": "Yahoo Finance (indicative; may be delayed)"
-    }
-
-
-# =====================================================
-# RESPONSE HELPERS
-# =====================================================
-
-def error_response(message, error_type="market_data_error"):
-
-    now_utc = datetime.now(timezone.utc)
-    market_open = is_forex_market_open()
-
-    return {
-        "product": PRODUCT_NAME,
-        "generated_at": now_utc.isoformat(),
-        "generated_at_local": now_utc.astimezone(LAGOS).strftime(
-            "%Y-%m-%d %H:%M:%S"
-        ),
-        "timeframe": TIMEFRAME,
-        "early_timeframe": EARLY_TIMEFRAME,
-        "market_open": market_open,
-        "market_status": "OPEN" if market_open else "CLOSED",
-        "data_source": "Yahoo Finance (indicative; may be delayed)",
-        "results": [],
-        "early_signals": [],
-        "early_monitor_status": "UNAVAILABLE",
-        "errors": [{
-            "pair": "ALL",
-            "error": message,
-            "error_type": error_type
-        }],
-        "best_opportunity": None,
-        "execution_enabled": False,
-        "mode": "ANALYSIS ONLY",
-        "data_status": "UNAVAILABLE",
-        "pairs_received": 0,
-        "pairs_requested": len(PAIRS),
-        "early_signal_count": 0,
-        "cache_hit": False,
-        "cache_age_seconds": 0,
-        "message": (
-            "No current signals: market data is unavailable. "
-            "This is not a WAIT signal."
-        )
-    }
-
-
-# =====================================================
-# INTERNAL SCAN IMPLEMENTATION
-# =====================================================
-
-def _perform_scan():
-
-    global _rate_limited_until
-
-    tickers = list(PAIRS.values())
-
-    now_utc = datetime.now(timezone.utc)
-
-    # -----------------------------------------
-    # MAIN 15-MINUTE DATA
-    # -----------------------------------------
+def analyze_pair(pair):
 
     try:
-        downloaded = yf.download(
-            tickers=tickers,
-            period=PERIOD,
-            interval=TIMEFRAME,
-            group_by="ticker",
-            progress=False,
-            auto_adjust=False,
-            threads=False
+
+        data = download_market_data(
+            pair,
+            TIMEFRAME
         )
 
-        if downloaded is None or downloaded.empty:
-            raise ValueError(
-                "Yahoo Finance returned an empty batch response"
-            )
+        if data is None:
 
-    except Exception as exc:
-
-        message = str(exc).lower()
-
-        if (
-            "rate" in message
-            or "too many requests" in message
-            or "429" in message
-        ):
-            with _cache_lock:
-                _rate_limited_until = (
-                    time.monotonic()
-                    + RATE_LIMIT_COOLDOWN_SECONDS
-                )
-
-            return error_response(
-                "Yahoo Finance is rate-limiting requests. "
-                "The scanner has paused requests temporarily.",
-                "rate_limit"
-            )
-
-        return error_response(
-            f"Batch market-data download failed: {exc}"
-        )
-
-    results = []
-    errors = []
-
-    # -----------------------------------------
-    # ANALYZE MAIN PAIRS
-    # -----------------------------------------
-
-    for pair, ticker in PAIRS.items():
-
-        try:
-            pair_frame = extract_ticker_frame(
-                downloaded,
-                ticker
-            )
-
-            if pair_frame is None:
-                raise ValueError(
-                    "Ticker missing from Yahoo batch response"
-                )
-
-            result = analyze_pair(
-                pair,
-                ticker,
-                raw=pair_frame
-            )
-
-            results.append(result)
-
-        except Exception as exc:
-            errors.append({
+            return {
                 "pair": pair,
-                "error": str(exc)
-            })
+                "direction": "WAIT",
+                "signal": "WAIT",
+                "timeframe": TIMEFRAME,
+                "status": "DATA_UNAVAILABLE",
+                "data_source": DATA_SOURCE,
+                "timestamp": iso_now(),
+                "execution_enabled": False,
+                "mode": TRADING_MODE
+            }
 
-    # -----------------------------------------
-    # EARLY 5-MINUTE DATA
-    # -----------------------------------------
+        # Ignore the still-forming candle.
 
-    early_signals = []
-    early_monitor_status = "ACTIVE"
+        if len(data) > 2:
+            data = data.iloc[:-1].copy()
+
+        if len(data) < 50:
+            raise ValueError("Insufficient completed candles")
+
+        indicators = analyze_indicators(data)
+
+        return {
+            "pair": pair,
+            "symbol": pair,
+            **indicators,
+            "signal": indicators["direction"],
+            "timeframe": TIMEFRAME,
+            "signal_type": "CONFIRMED",
+            "status": "OK",
+            "market_price": round(
+                float(data["Close"].iloc[-1]), 6
+            ),
+            "timestamp": iso_now(),
+            "local_timestamp": market_timestamp(),
+            "data_source": DATA_SOURCE,
+            "execution_enabled": False,
+            "mode": TRADING_MODE
+        }
+
+    except Exception as error:
+
+        logger.exception(
+            "Analysis failed for %s",
+            pair
+        )
+
+        return {
+            "pair": pair,
+            "direction": "WAIT",
+            "signal": "WAIT",
+            "timeframe": TIMEFRAME,
+            "status": "ERROR",
+            "error": str(error),
+            "timestamp": iso_now(),
+            "execution_enabled": False,
+            "mode": TRADING_MODE
+        }
+
+
+# ==========================================
+# 5-MINUTE EARLY-ENTRY MONITOR
+# ==========================================
+
+def analyze_early_pair(pair):
 
     try:
-        early_downloaded = yf.download(
-            tickers=tickers,
-            period=EARLY_PERIOD,
-            interval=EARLY_TIMEFRAME,
-            group_by="ticker",
-            progress=False,
-            auto_adjust=False,
-            threads=False
+
+        data = download_market_data(
+            pair,
+            EARLY_TIMEFRAME
         )
 
-        if early_downloaded is None or early_downloaded.empty:
-            raise ValueError(
-                "No 5-minute market data returned"
-            )
+        if data is None:
 
-        for pair, ticker in PAIRS.items():
+            return {
+                "pair": pair,
+                "direction": "WAIT",
+                "signal": "WAIT",
+                "timeframe": EARLY_TIMEFRAME,
+                "signal_type": "EARLY_ENTRY",
+                "status": "DATA_UNAVAILABLE",
+                "timestamp": iso_now()
+            }
 
-            try:
-                early_frame = extract_ticker_frame(
-                    early_downloaded,
-                    ticker
-                )
+        # Use completed candles only.
 
-                if early_frame is None:
-                    continue
+        if len(data) > 2:
+            data = data.iloc[:-1].copy()
 
-                early = analyze_early_pair(
-                    pair,
-                    ticker,
-                    early_frame,
-                    now_utc
-                )
+        if len(data) < 50:
+            raise ValueError("Insufficient completed candles")
 
-                if early is not None:
-                    early_signals.append(early)
+        indicators = analyze_indicators(data)
 
-            except Exception as exc:
-                errors.append({
-                    "pair": pair,
-                    "error": f"Early monitor: {exc}"
-                })
+        direction = indicators["direction"]
 
-    except Exception as exc:
-        early_monitor_status = "UNAVAILABLE"
+        if direction == "WAIT":
+            early_direction = "WAIT"
+        else:
+            early_direction = direction
 
-        errors.append({
-            "pair": "EARLY MONITOR",
-            "error": str(exc)
-        })
+        return {
+            "pair": pair,
+            "direction": early_direction,
+            "signal": early_direction,
+            "timeframe": EARLY_TIMEFRAME,
+            "signal_type": "EARLY_ENTRY",
+            "buy_score": indicators["buy_score"],
+            "sell_score": indicators["sell_score"],
+            "confidence": indicators["confidence"],
+            "rsi": indicators["rsi"],
+            "entry": indicators["entry"],
+            "stop_loss": indicators["stop_loss"],
+            "take_profit": indicators["take_profit"],
+            "market_price": round(
+                float(data["Close"].iloc[-1]), 6
+            ),
+            "timestamp": iso_now(),
+            "local_timestamp": market_timestamp(),
+            "data_source": DATA_SOURCE,
+            "status": "OK",
+            "execution_enabled": False,
+            "mode": TRADING_MODE
+        }
 
-    # -----------------------------------------
-    # SORT RESULTS
-    # -----------------------------------------
+    except Exception as error:
 
-    results.sort(
-        key=lambda row: (
-            row["direction"] != "WAIT",
-            max(row["buy_score"], row["sell_score"])
-        ),
-        reverse=True
-    )
-
-    candidates = [
-        row for row in results
-        if row["direction"] in ("BUY", "SELL")
-    ]
-
-    market_open = is_forex_market_open()
-
-    response = {
-        "product": PRODUCT_NAME,
-        "generated_at": now_utc.isoformat(),
-        "generated_at_local": now_utc.astimezone(LAGOS).strftime(
-            "%Y-%m-%d %H:%M:%S"
-        ),
-        "timeframe": TIMEFRAME,
-        "early_timeframe": EARLY_TIMEFRAME,
-        "early_alert_target_minutes": EARLY_ALERT_MINUTES,
-        "market_open": market_open,
-        "market_status": "OPEN" if market_open else "CLOSED",
-        "data_source": "Yahoo Finance (indicative; may be delayed)",
-        "results": results,
-        "early_signals": early_signals,
-        "early_monitor_status": early_monitor_status,
-        "errors": errors,
-        "best_opportunity": candidates[0] if candidates else None,
-        "execution_enabled": False,
-        "mode": "ANALYSIS ONLY",
-        "data_status": (
-            "OK"
-            if len(results) == len(PAIRS)
-            else "PARTIAL" if results else "UNAVAILABLE"
-        ),
-        "cache_hit": False,
-        "cache_age_seconds": 0,
-        "pairs_received": len(results),
-        "pairs_requested": len(PAIRS),
-        "early_signal_count": len(early_signals),
-        "early_signal_note": (
-            "Early alerts are provisional forecasts, not guaranteed "
-            "price moves or confirmed trade entries."
-        )
-    }
-
-    if not results:
-        response["message"] = (
-            "No current signals: no usable market data was received. "
-            "This is not the same as a WAIT signal."
+        logger.exception(
+            "Early analysis failed for %s",
+            pair
         )
 
-    return response
+        return {
+            "pair": pair,
+            "direction": "WAIT",
+            "signal": "WAIT",
+            "timeframe": EARLY_TIMEFRAME,
+            "signal_type": "EARLY_ENTRY",
+            "status": "ERROR",
+            "error": str(error),
+            "timestamp": iso_now()
+        }
 
 
-# =====================================================
-# SCAN ALL 14 FOREX PAIRS
-# =====================================================
+# ==========================================
+# COMPLETE MARKET SCAN
+# ==========================================
 
 def scan_all(force=False):
 
-    global _cached_response
-    global _cached_at
-    global _rate_limited_until
+    global _last_scan
 
-    now_mono = time.monotonic()
+    with _scan_lock:
 
-    # -----------------------------------------
-    # CACHE CHECK
-    # -----------------------------------------
+        try:
 
-    with _cache_lock:
+            logger.info(
+                "Starting FOREX AI PRO V4.2 scan"
+            )
 
-        if (
-            not force
-            and _cached_response is not None
-            and now_mono - _cached_at < SCAN_CACHE_SECONDS
-        ):
-            response = deepcopy(_cached_response)
+            confirmed_signals = []
+            early_signals = []
+            results = []
 
-            response["cache_hit"] = True
-            response["cache_age_seconds"] = round(
-                now_mono - _cached_at, 1
+            successful_scans = 0
+            failed_scans = 0
+
+            for pair in PAIRS:
+
+                # Main 15-minute analysis
+
+                main = analyze_pair(pair)
+
+                # Early 5-minute monitoring
+
+                early = analyze_early_pair(pair)
+
+                results.append({
+                    "pair": pair,
+                    "main": main,
+                    "early": early
+                })
+
+                if main.get("status") == "OK":
+
+                    successful_scans += 1
+
+                    if main["direction"] in [
+                        "BUY",
+                        "SELL"
+                    ]:
+                        confirmed_signals.append(main)
+
+                else:
+                    failed_scans += 1
+
+                if (
+                    early.get("status") == "OK"
+                    and early["direction"] in [
+                        "BUY",
+                        "SELL"
+                    ]
+                ):
+                    early_signals.append(early)
+
+            response = {
+                "status": "online",
+                "name": "FOREX AI PRO",
+                "version": APP_VERSION,
+                "timestamp": iso_now(),
+                "local_timestamp": market_timestamp(),
+                "timeframe": TIMEFRAME,
+                "early_timeframe": EARLY_TIMEFRAME,
+                "pairs_monitored": len(PAIRS),
+                "successful_scans": successful_scans,
+                "failed_scans": failed_scans,
+                "confirmed_signal_count": len(
+                    confirmed_signals
+                ),
+                "early_signal_count": len(
+                    early_signals
+                ),
+                "signals": confirmed_signals,
+                "confirmed_signals": confirmed_signals,
+                "early_signals": early_signals,
+                "results": results,
+                "data_source": DATA_SOURCE,
+                "execution_enabled": False,
+                "trading_execution": "DISABLED",
+                "mode": TRADING_MODE
+            }
+
+            _last_scan = {
+                "time": time.time(),
+                "data": copy.deepcopy(response)
+            }
+
+            logger.info(
+                "Scan completed: %s successful, %s failed",
+                successful_scans,
+                failed_scans
             )
 
             return response
 
-        if now_mono < _rate_limited_until:
-            remaining = int(
-                _rate_limited_until - now_mono
-            )
+        except Exception as error:
 
-            return error_response(
-                f"Yahoo Finance rate-limit cooldown. "
-                f"Try again in about {remaining} seconds.",
-                "rate_limit_cooldown"
-            )
+            logger.exception("Full scan failed")
 
-    # -----------------------------------------
-    # PREVENT OVERLAPPING DOWNLOADS
-    # -----------------------------------------
+            return {
+                "status": "error",
+                "name": "FOREX AI PRO",
+                "version": APP_VERSION,
+                "error": str(error),
+                "timestamp": iso_now(),
+                "timeframe": TIMEFRAME,
+                "early_timeframe": EARLY_TIMEFRAME,
+                "pairs_monitored": len(PAIRS),
+                "signals": [],
+                "confirmed_signals": [],
+                "early_signals": [],
+                "results": [],
+                "data_source": DATA_SOURCE,
+                "execution_enabled": False,
+                "mode": TRADING_MODE
+            }
 
-    if not _scan_lock.acquire(blocking=False):
-        with _cache_lock:
-            if _cached_response is not None:
-                response = deepcopy(_cached_response)
-                response["cache_hit"] = True
-                response["scan_in_progress"] = True
-                return response
 
-        return error_response(
-            "A market scan is already running. Please try again.",
-            "scan_in_progress"
-        )
+# ==========================================
+# SCANNER INFORMATION
+# ==========================================
 
-    try:
-        response = _perform_scan()
+def scanner_info():
 
-        if response.get("data_status") != "UNAVAILABLE":
-            with _cache_lock:
-                _cached_response = deepcopy(response)
-                _cached_at = time.monotonic()
-                _rate_limited_until = 0.0
+    return {
+        "name": "FOREX AI PRO",
+        "version": APP_VERSION,
+        "pairs": PAIRS,
+        "pairs_monitored": len(PAIRS),
+        "timeframe": TIMEFRAME,
+        "early_timeframe": EARLY_TIMEFRAME,
+        "data_source": DATA_SOURCE,
+        "execution_enabled": False,
+        "trading_execution": "DISABLED",
+        "mode": TRADING_MODE,
+        "cache_seconds": CACHE_SECONDS,
+        "rate_limit_cooldown": RATE_LIMIT_COOLDOWN,
+        "timezone": "Africa/Lagos",
+        "status": "online"
+    }
 
-        return response
 
-    except Exception as exc:
-        logger.exception("Unexpected scanner failure")
+def get_last_scan():
 
-        return error_response(
-            str(exc),
-            "scanner_error"
-        )
+    if _last_scan is None:
+        return None
 
-    finally:
-        _scan_lock.release()
+    return copy.deepcopy(_last_scan["data"])
+
+
+def clear_cache():
+
+    with _cache_lock:
+        _data_cache.clear()
+
+    logger.info("Scanner cache cleared")
