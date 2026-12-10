@@ -14,8 +14,9 @@ from contextlib import asynccontextmanager
 
 import requests
 
-from fastapi import FastAPI, HTTPException, Depends, Request, Header
-from fastapi.responses import HTMLResponse, FileResponse
+from fastapi import FastAPI, HTTPException, Depends, Request
+from fastapi.responses import FileResponse, RedirectResponse
+from fastapi.staticfiles import StaticFiles
 from starlette.middleware.sessions import SessionMiddleware
 from pydantic import BaseModel, Field, EmailStr
 
@@ -30,7 +31,6 @@ from sqlalchemy import (
     ForeignKey,
     distinct
 )
-
 from sqlalchemy.orm import declarative_base, sessionmaker, Session
 
 from scanner import scan_all, PAIRS, TIMEFRAME
@@ -44,24 +44,28 @@ APP_VERSION = "4.2.0"
 PRODUCT_NAME = "FOREX AI PRO V4.2"
 
 BASE_DIR = Path(__file__).resolve().parent
+TEMPLATES_DIR = BASE_DIR / "templates"
+STATIC_DIR = BASE_DIR / "static"
 
-SECRET_KEY = os.getenv(
-    "SECRET_KEY",
-    "CHANGE-THIS-SECRET-BEFORE-DEPLOYMENT"
-)
+TEMPLATES_DIR.mkdir(exist_ok=True)
+STATIC_DIR.mkdir(exist_ok=True)
 
-ADMIN_EMAIL = os.getenv(
-    "ADMIN_EMAIL",
-    ""
-).strip().lower()
+SECRET_KEY = os.getenv("SECRET_KEY", "").strip()
+if not SECRET_KEY:
+    SECRET_KEY = secrets.token_urlsafe(48)
+    logging.warning(
+        "SECRET_KEY is not configured. Sessions may be invalidated after restart. "
+        "Set a permanent SECRET_KEY in your deployment environment."
+    )
 
-FREE_DAILY_ALERT_LIMIT = int(
-    os.getenv("FREE_DAILY_ALERT_LIMIT", "3")
+ADMIN_EMAIL = os.getenv("ADMIN_EMAIL", "").strip().lower()
+
+FREE_DAILY_ALERT_LIMIT = max(
+    0, int(os.getenv("FREE_DAILY_ALERT_LIMIT", "3"))
 )
 
 SCAN_INTERVAL_SECONDS = max(
-    60,
-    int(os.getenv("SCAN_INTERVAL_SECONDS", "60"))
+    60, int(os.getenv("SCAN_INTERVAL_SECONDS", "60"))
 )
 
 SCANNER_ENABLED = (
@@ -79,30 +83,21 @@ DATABASE_URL = os.getenv(
 
 if DATABASE_URL.startswith("postgres://"):
     DATABASE_URL = DATABASE_URL.replace(
-        "postgres://",
-        "postgresql+psycopg://",
-        1
+        "postgres://", "postgresql+psycopg://", 1
     )
 elif DATABASE_URL.startswith("postgresql://"):
     DATABASE_URL = DATABASE_URL.replace(
-        "postgresql://",
-        "postgresql+psycopg://",
-        1
+        "postgresql://", "postgresql+psycopg://", 1
     )
 
-engine_options = {
-    "pool_pre_ping": True
-}
+engine_options = {"pool_pre_ping": True}
 
 if DATABASE_URL.startswith("sqlite"):
     engine_options["connect_args"] = {
         "check_same_thread": False
     }
 
-engine = create_engine(
-    DATABASE_URL,
-    **engine_options
-)
+engine = create_engine(DATABASE_URL, **engine_options)
 
 SessionLocal = sessionmaker(
     autocommit=False,
@@ -244,14 +239,9 @@ def get_current_user(request: Request, db: Session):
     user_id = request.session.get("user_id")
 
     if not user_id:
-        raise HTTPException(
-            status_code=401,
-            detail="Please log in"
-        )
+        raise HTTPException(status_code=401, detail="Please log in")
 
-    user = db.query(User).filter(
-        User.id == user_id
-    ).first()
+    user = db.query(User).filter(User.id == user_id).first()
 
     if not user or not user.active:
         request.session.clear()
@@ -282,13 +272,32 @@ def user_public_data(user):
         "role": user.role,
         "plan": user.plan,
         "active": user.active,
-        "whatsapp_enabled": user.whatsapp_enabled,
+        "status": "Active" if user.active else "Disabled",
+        "username": user.email,
+        "whatsapp_enabled": bool(user.whatsapp_enabled),
         "whatsapp_phone": user.whatsapp_phone,
-        "telegram_enabled": user.telegram_enabled,
+        "telegram_enabled": bool(user.telegram_enabled),
         "telegram_connected": bool(user.telegram_chat_id),
         "created_at": (
             user.created_at.isoformat()
             if user.created_at else None
+        )
+    }
+
+
+def signal_public_data(item):
+    return {
+        "id": item.id,
+        "pair": item.pair,
+        "direction": item.direction,
+        "signal_type": item.signal_type,
+        "entry": item.entry,
+        "stop_loss": item.stop_loss,
+        "take_profit": item.take_profit,
+        "timeframe": item.timeframe,
+        "created_at": (
+            item.created_at.isoformat()
+            if item.created_at else None
         )
     }
 
@@ -330,14 +339,10 @@ class ActiveUpdate(BaseModel):
 # TELEGRAM CONFIGURATION
 # =====================================================
 
-TELEGRAM_BOT_TOKEN = os.getenv(
-    "TELEGRAM_BOT_TOKEN", ""
-).strip()
-
+TELEGRAM_BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
 TELEGRAM_BOT_USERNAME = os.getenv(
     "TELEGRAM_BOT_USERNAME", ""
 ).strip().lstrip("@")
-
 TELEGRAM_WEBHOOK_SECRET = os.getenv(
     "TELEGRAM_WEBHOOK_SECRET", ""
 ).strip()
@@ -355,10 +360,7 @@ def send_telegram(chat_id, message):
     try:
         response = requests.post(
             url,
-            json={
-                "chat_id": chat_id,
-                "text": message
-            },
+            json={"chat_id": chat_id, "text": message},
             timeout=15
         )
 
@@ -375,25 +377,11 @@ def send_telegram(chat_id, message):
 # WHATSAPP CONFIGURATION
 # =====================================================
 
-WA_ACCESS_TOKEN = os.getenv(
-    "WA_ACCESS_TOKEN", ""
-).strip()
-
-WA_PHONE_NUMBER_ID = os.getenv(
-    "WA_PHONE_NUMBER_ID", ""
-).strip()
-
-WA_TEMPLATE_NAME = os.getenv(
-    "WA_TEMPLATE_NAME", ""
-).strip()
-
-WA_TEMPLATE_LANGUAGE = os.getenv(
-    "WA_TEMPLATE_LANGUAGE", "en"
-).strip()
-
-WA_API_VERSION = os.getenv(
-    "WA_API_VERSION", "v22.0"
-).strip()
+WA_ACCESS_TOKEN = os.getenv("WA_ACCESS_TOKEN", "").strip()
+WA_PHONE_NUMBER_ID = os.getenv("WA_PHONE_NUMBER_ID", "").strip()
+WA_TEMPLATE_NAME = os.getenv("WA_TEMPLATE_NAME", "").strip()
+WA_TEMPLATE_LANGUAGE = os.getenv("WA_TEMPLATE_LANGUAGE", "en").strip()
+WA_API_VERSION = os.getenv("WA_API_VERSION", "v22.0").strip()
 
 
 def send_whatsapp(phone, signal):
@@ -423,21 +411,14 @@ def send_whatsapp(phone, signal):
         "type": "template",
         "template": {
             "name": WA_TEMPLATE_NAME,
-            "language": {
-                "code": WA_TEMPLATE_LANGUAGE
-            },
-            "components": [
-                {
-                    "type": "body",
-                    "parameters": [
-                        {
-                            "type": "text",
-                            "text": value
-                        }
-                        for value in body_parameters
-                    ]
-                }
-            ]
+            "language": {"code": WA_TEMPLATE_LANGUAGE},
+            "components": [{
+                "type": "body",
+                "parameters": [
+                    {"type": "text", "text": value}
+                    for value in body_parameters
+                ]
+            }]
         }
     }
 
@@ -470,10 +451,11 @@ def send_whatsapp(phone, signal):
 def format_signal_message(signal):
     kind = signal.get("signal_type", "CONFIRMED")
 
-    if kind == "EARLY_ENTRY":
-        heading = "EARLY WARNING - NOT CONFIRMED"
-    else:
-        heading = "NEW FOREX SIGNAL"
+    heading = (
+        "EARLY WARNING - NOT CONFIRMED"
+        if kind == "EARLY_ENTRY"
+        else "NEW FOREX SIGNAL"
+    )
 
     return (
         "FOREX AI PRO V4.2\n\n"
@@ -531,7 +513,11 @@ def store_signal(db, signal, signal_type="CONFIRMED"):
         entry=str(signal.get("entry", "")),
         stop_loss=str(signal.get("stop_loss", "")),
         take_profit=str(signal.get("take_profit", "")),
-        timeframe=str(signal.get("timeframe", TIMEFRAME)),
+        timeframe=str(
+            signal.get("timeframe")
+            or signal.get("main_timeframe")
+            or TIMEFRAME
+        ),
         details=json.dumps(signal, default=str)
     )
 
@@ -551,10 +537,7 @@ def store_signal(db, signal, signal_type="CONFIRMED"):
 
 def free_user_daily_count(db, user):
     midnight = utc_now().replace(
-        hour=0,
-        minute=0,
-        second=0,
-        microsecond=0
+        hour=0, minute=0, second=0, microsecond=0
     )
 
     return db.query(
@@ -571,12 +554,7 @@ def free_user_daily_count(db, user):
 # =====================================================
 
 def log_notification(
-    db,
-    user,
-    signal_key,
-    channel,
-    success,
-    message
+    db, user, signal_key, channel, success, message
 ):
     db.add(NotificationLog(
         user_id=user.id,
@@ -585,7 +563,6 @@ def log_notification(
         status="sent" if success else "failed",
         message=str(message)[:1000]
     ))
-
     db.commit()
 
 
@@ -594,17 +571,16 @@ def log_notification(
 # =====================================================
 
 def dispatch_signal_notifications(db, signal, signal_key):
-    users = db.query(User).filter(
-        User.active == True
-    ).all()
-
+    users = db.query(User).filter(User.active.is_(True)).all()
     message = format_signal_message(signal)
 
     for user in users:
-
-        if user.plan != "VIP" and user.role != "admin":
-            if free_user_daily_count(db, user) >= FREE_DAILY_ALERT_LIMIT:
-                continue
+        if (
+            user.plan != "VIP"
+            and user.role != "admin"
+            and free_user_daily_count(db, user) >= FREE_DAILY_ALERT_LIMIT
+        ):
+            continue
 
         if (
             user.whatsapp_enabled
@@ -612,32 +588,18 @@ def dispatch_signal_notifications(db, signal, signal_key):
             and user.whatsapp_phone
         ):
             success, result = send_whatsapp(
-                user.whatsapp_phone,
-                signal
+                user.whatsapp_phone, signal
             )
-
             log_notification(
-                db,
-                user,
-                signal_key,
-                "whatsapp",
-                success,
-                result
+                db, user, signal_key, "whatsapp", success, result
             )
 
         if user.telegram_enabled and user.telegram_chat_id:
             success, result = send_telegram(
-                user.telegram_chat_id,
-                message
+                user.telegram_chat_id, message
             )
-
             log_notification(
-                db,
-                user,
-                signal_key,
-                "telegram",
-                success,
-                result
+                db, user, signal_key, "telegram", success, result
             )
 
 
@@ -646,6 +608,9 @@ def dispatch_signal_notifications(db, signal, signal_key):
 # =====================================================
 
 def process_scan_result(result):
+    if not isinstance(result, dict):
+        return
+
     db = SessionLocal()
 
     try:
@@ -655,19 +620,13 @@ def process_scan_result(result):
 
             if store_signal(db, signal, "CONFIRMED"):
                 timestamp = signal.get("candle_time_utc", "")
-
                 key = "|".join([
                     "CONFIRMED",
                     str(signal.get("pair")),
                     str(signal.get("direction")),
                     str(timestamp)
                 ])
-
-                dispatch_signal_notifications(
-                    db,
-                    signal,
-                    key
-                )
+                dispatch_signal_notifications(db, signal, key)
 
         for signal in result.get("early_signals", []):
             if signal.get("direction") not in ("BUY", "SELL"):
@@ -675,21 +634,18 @@ def process_scan_result(result):
 
             if store_signal(db, signal, "EARLY_ENTRY"):
                 timestamp = signal.get(
-                    "expected_entry_time_utc",
-                    ""
+                    "expected_entry_time_utc", ""
                 )
-
                 key = "|".join([
                     "EARLY_ENTRY",
                     str(signal.get("pair")),
                     str(signal.get("direction")),
                     str(timestamp)
                 ])
-
+                early_signal = dict(signal)
+                early_signal["signal_type"] = "EARLY_ENTRY"
                 dispatch_signal_notifications(
-                    db,
-                    signal,
-                    key
+                    db, early_signal, key
                 )
 
     except Exception:
@@ -701,22 +657,37 @@ def process_scan_result(result):
 
 
 # =====================================================
-# BACKGROUND SCANNER
+# SCANNER CONTROL
 # =====================================================
 
 scanner_stop_event = threading.Event()
+scan_execution_lock = threading.Lock()
+
+
+def run_market_scan(force=False):
+    if not scan_execution_lock.acquire(blocking=False):
+        raise HTTPException(
+            status_code=409,
+            detail="A market scan is already running. Please try again shortly."
+        )
+
+    try:
+        result = scan_all(force=force)
+        process_scan_result(result)
+        return result
+    finally:
+        scan_execution_lock.release()
 
 
 def background_scanner():
     logger.info("FOREX AI PRO background scanner started")
 
     while not scanner_stop_event.is_set():
-
         if SCANNER_ENABLED:
             try:
+                # scan_all has its own cache, avoiding unnecessary downloads.
                 result = scan_all()
                 process_scan_result(result)
-
             except Exception:
                 logger.exception("Background scanner error")
 
@@ -737,13 +708,11 @@ async def lifespan(app: FastAPI):
 
     if SCANNER_ENABLED:
         scanner_stop_event.clear()
-
         scanner_thread = threading.Thread(
             target=background_scanner,
             daemon=True,
             name="forex-ai-scanner"
         )
-
         scanner_thread.start()
 
     yield
@@ -760,18 +729,10 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(
     title=PRODUCT_NAME,
-    description=(
-        "Multi-page Forex analysis, membership "
-        "and notification platform"
-    ),
+    description="Multi-page Forex analysis, membership and notification platform",
     version=APP_VERSION,
     lifespan=lifespan
 )
-
-
-# =====================================================
-# SESSION MIDDLEWARE
-# =====================================================
 
 app.add_middleware(
     SessionMiddleware,
@@ -782,34 +743,101 @@ app.add_middleware(
     https_only=COOKIE_SECURE
 )
 
+app.mount(
+    "/static",
+    StaticFiles(directory=str(STATIC_DIR)),
+    name="static"
+)
+
 
 # =====================================================
-# DASHBOARD AND PWA FILES
+# SEPARATE HTML PAGE ROUTING
 # =====================================================
 
-@app.get("/", response_class=HTMLResponse)
-def home():
-    html_file = BASE_DIR / "index.html"
+def page_response(filename):
+    path = TEMPLATES_DIR / filename
 
-    if not html_file.exists():
+    if not path.is_file():
         raise HTTPException(
             status_code=404,
-            detail="Dashboard file not found"
+            detail=f"Page file not found: templates/{filename}"
         )
 
-    return html_file.read_text(encoding="utf-8")
+    return FileResponse(path, media_type="text/html")
 
+
+def page_user(request, db):
+    return get_current_user(request, db)
+
+
+def page_admin(request, db):
+    return require_admin(request, db)
+
+
+@app.get("/")
+def home(request: Request, db: Session = Depends(get_db)):
+    if request.session.get("user_id"):
+        try:
+            user = get_current_user(request, db)
+            if user.role == "admin":
+                return RedirectResponse("/admin", status_code=303)
+            return RedirectResponse("/dashboard", status_code=303)
+        except HTTPException:
+            pass
+
+    return RedirectResponse("/login", status_code=303)
+
+
+@app.get("/login")
+def login_page():
+    return page_response("login.html")
+
+
+@app.get("/dashboard")
+def dashboard_page(request: Request, db: Session = Depends(get_db)):
+    page_user(request, db)
+    return page_response("dashboard.html")
+
+
+@app.get("/scanner")
+def scanner_page(request: Request, db: Session = Depends(get_db)):
+    page_user(request, db)
+    return page_response("scanner.html")
+
+
+@app.get("/early-entry")
+def early_entry_page(request: Request, db: Session = Depends(get_db)):
+    page_user(request, db)
+    return page_response("early_entry.html")
+
+
+@app.get("/notifications")
+def notifications_page(request: Request, db: Session = Depends(get_db)):
+    page_user(request, db)
+    return page_response("notifications.html")
+
+
+@app.get("/users")
+def users_page(request: Request, db: Session = Depends(get_db)):
+    page_admin(request, db)
+    return page_response("users.html")
+
+
+@app.get("/admin")
+def admin_page(request: Request, db: Session = Depends(get_db)):
+    page_admin(request, db)
+    return page_response("admin.html")
+
+
+# =====================================================
+# PWA FILES
+# =====================================================
 
 @app.get("/manifest.json")
 def web_app_manifest():
     path = BASE_DIR / "manifest.json"
-
-    if not path.exists():
-        raise HTTPException(
-            status_code=404,
-            detail="Manifest not found"
-        )
-
+    if not path.is_file():
+        raise HTTPException(status_code=404, detail="Manifest not found")
     return FileResponse(
         path,
         media_type="application/manifest+json"
@@ -819,36 +847,21 @@ def web_app_manifest():
 @app.get("/service-worker.js")
 def service_worker():
     path = BASE_DIR / "service-worker.js"
-
-    if not path.exists():
-        raise HTTPException(
-            status_code=404,
-            detail="Service worker not found"
-        )
-
+    if not path.is_file():
+        raise HTTPException(status_code=404, detail="Service worker not found")
     return FileResponse(
         path,
         media_type="application/javascript",
-        headers={
-            "Service-Worker-Allowed": "/"
-        }
+        headers={"Service-Worker-Allowed": "/"}
     )
 
 
 @app.get("/icon.svg")
 def app_icon():
     path = BASE_DIR / "icon.svg"
-
-    if not path.exists():
-        raise HTTPException(
-            status_code=404,
-            detail="Icon not found"
-        )
-
-    return FileResponse(
-        path,
-        media_type="image/svg+xml"
-    )
+    if not path.is_file():
+        raise HTTPException(status_code=404, detail="Icon not found")
+    return FileResponse(path, media_type="image/svg+xml")
 
 
 # =====================================================
@@ -864,10 +877,7 @@ def register(
     email = str(data.email).strip().lower()
 
     if db.query(User).filter(User.email == email).first():
-        raise HTTPException(
-            status_code=409,
-            detail="Email already registered"
-        )
+        raise HTTPException(status_code=409, detail="Email already registered")
 
     role = (
         "admin"
@@ -875,13 +885,11 @@ def register(
         else "user"
     )
 
-    plan = "VIP" if role == "admin" else "FREE"
-
     user = User(
         email=email,
         password_hash=hash_password(data.password),
         role=role,
-        plan=plan
+        plan="VIP" if role == "admin" else "FREE"
     )
 
     db.add(user)
@@ -891,10 +899,7 @@ def register(
         db.refresh(user)
     except Exception:
         db.rollback()
-        raise HTTPException(
-            status_code=409,
-            detail="Could not create account"
-        )
+        raise HTTPException(status_code=409, detail="Could not create account")
 
     request.session.clear()
     request.session["user_id"] = user.id
@@ -906,7 +911,7 @@ def register(
 
 
 # =====================================================
-# LOGIN
+# LOGIN / LOGOUT / ACCOUNT
 # =====================================================
 
 @app.post("/api/login")
@@ -917,14 +922,9 @@ def login(
 ):
     email = str(data.email).strip().lower()
 
-    user = db.query(User).filter(
-        User.email == email
-    ).first()
+    user = db.query(User).filter(User.email == email).first()
 
-    if not user or not verify_password(
-        data.password,
-        user.password_hash
-    ):
+    if not user or not verify_password(data.password, user.password_hash):
         raise HTTPException(
             status_code=401,
             detail="Incorrect email or password"
@@ -945,22 +945,11 @@ def login(
     }
 
 
-# =====================================================
-# LOGOUT
-# =====================================================
-
 @app.post("/api/logout")
 def logout(request: Request):
     request.session.clear()
+    return {"status": "logged_out"}
 
-    return {
-        "status": "logged_out"
-    }
-
-
-# =====================================================
-# MY ACCOUNT
-# =====================================================
 
 @app.get("/api/me")
 def my_account(
@@ -968,9 +957,38 @@ def my_account(
     db: Session = Depends(get_db)
 ):
     user = get_current_user(request, db)
+    return {"user": user_public_data(user)}
+
+
+# =====================================================
+# USER DASHBOARD DATA
+# =====================================================
+
+@app.get("/api/dashboard/overview")
+def dashboard_overview(
+    request: Request,
+    db: Session = Depends(get_db)
+):
+    user = get_current_user(request, db)
+
+    total_signals = db.query(Signal).count()
+    confirmed = db.query(Signal).filter(
+        Signal.signal_type == "CONFIRMED"
+    ).count()
+    early = db.query(Signal).filter(
+        Signal.signal_type == "EARLY_ENTRY"
+    ).count()
 
     return {
-        "user": user_public_data(user)
+        "user": user_public_data(user),
+        "total_signals": total_signals,
+        "confirmed_signals": confirmed,
+        "early_signals": early,
+        "timeframe": TIMEFRAME,
+        "pairs_monitored": len(PAIRS),
+        "scanner_enabled": SCANNER_ENABLED,
+        "execution_enabled": False,
+        "mode": "ANALYSIS ONLY"
     }
 
 
@@ -998,10 +1016,6 @@ def update_notification_preferences(
     }
 
 
-# =====================================================
-# WHATSAPP SETTINGS
-# =====================================================
-
 @app.put("/api/notifications/whatsapp")
 def update_whatsapp(
     data: WhatsAppSettings,
@@ -1019,10 +1033,7 @@ def update_whatsapp(
     if not re.fullmatch(r"\+?[1-9]\d{7,14}", phone):
         raise HTTPException(
             status_code=400,
-            detail=(
-                "Use an international phone number, "
-                "for example +2348012345678"
-            )
+            detail="Use an international phone number, for example +2348012345678"
         )
 
     if data.enabled and not data.consent:
@@ -1061,37 +1072,30 @@ def telegram_connect(
         )
 
     token = secrets.token_urlsafe(24)
-
     user.telegram_connect_token = token
     db.commit()
 
     return {
         "status": "waiting_for_telegram",
-        "bot_link": (
-            f"https://t.me/{TELEGRAM_BOT_USERNAME}?start={token}"
-        ),
+        "bot_link": f"https://t.me/{TELEGRAM_BOT_USERNAME}?start={token}",
         "instructions": "Open the bot link and press Start."
     }
 
 
-# =====================================================
-# TELEGRAM WEBHOOK
-# =====================================================
-
 @app.post("/api/telegram/webhook")
-async def telegram_webhook(
-    request: Request,
-    x_telegram_bot_api_secret_token: str = Header(default="")
-):
+async def telegram_webhook(request: Request):
     if not TELEGRAM_BOT_TOKEN or not TELEGRAM_WEBHOOK_SECRET:
         raise HTTPException(
             status_code=503,
             detail="Telegram webhook not configured"
         )
 
+    supplied_secret = request.headers.get(
+        "x-telegram-bot-api-secret-token", ""
+    )
+
     if not hmac.compare_digest(
-        x_telegram_bot_api_secret_token,
-        TELEGRAM_WEBHOOK_SECRET
+        supplied_secret, TELEGRAM_WEBHOOK_SECRET
     ):
         raise HTTPException(
             status_code=403,
@@ -1099,17 +1103,14 @@ async def telegram_webhook(
         )
 
     update = await request.json()
-
     message = update.get("message", {})
     text_message = message.get("text", "")
-    chat = message.get("chat", {})
-    chat_id = chat.get("id")
+    chat_id = message.get("chat", {}).get("id")
 
     if not text_message.startswith("/start ") or not chat_id:
         return {"ok": True}
 
     token = text_message.split(" ", 1)[1].strip()
-
     db = SessionLocal()
 
     try:
@@ -1121,18 +1122,41 @@ async def telegram_webhook(
             user.telegram_chat_id = str(chat_id)
             user.telegram_connect_token = None
             user.telegram_enabled = True
-
             db.commit()
 
             send_telegram(
                 str(chat_id),
                 "Your FOREX AI PRO Telegram alerts are now connected."
             )
-
     finally:
         db.close()
 
     return {"ok": True}
+
+
+# =====================================================
+# LIVE SCANNER
+# Authenticated users can view scans; admin is not required.
+# =====================================================
+
+@app.get("/api/scan")
+def scan(
+    request: Request,
+    force: bool = False,
+    db: Session = Depends(get_db)
+):
+    get_current_user(request, db)
+
+    try:
+        return run_market_scan(force=force)
+    except HTTPException:
+        raise
+    except Exception as error:
+        logger.exception("Manual scan failed")
+        raise HTTPException(
+            status_code=500,
+            detail=f"Scanner error: {str(error)}"
+        )
 
 
 # =====================================================
@@ -1141,6 +1165,42 @@ async def telegram_webhook(
 
 @app.get("/api/signals")
 def live_signals(
+    request: Request,
+    limit: int = 50,
+    signal_type: str = "",
+    db: Session = Depends(get_db)
+):
+    user = get_current_user(request, db)
+
+    limit = max(1, min(limit, 100))
+
+    if user.plan != "VIP" and user.role != "admin":
+        limit = min(limit, 3)
+
+    query = db.query(Signal)
+
+    if signal_type:
+        normalized_type = signal_type.upper()
+        if normalized_type not in ("CONFIRMED", "EARLY_ENTRY"):
+            raise HTTPException(
+                status_code=400,
+                detail="Invalid signal_type"
+            )
+        query = query.filter(Signal.signal_type == normalized_type)
+
+    signals = query.order_by(
+        Signal.created_at.desc()
+    ).limit(limit).all()
+
+    return {
+        "plan": user.plan,
+        "limit": limit,
+        "signals": [signal_public_data(item) for item in signals]
+    }
+
+
+@app.get("/api/early-entry")
+def early_entry_signals(
     request: Request,
     limit: int = 50,
     db: Session = Depends(get_db)
@@ -1152,30 +1212,15 @@ def live_signals(
     if user.plan != "VIP" and user.role != "admin":
         limit = min(limit, 3)
 
-    signals = db.query(Signal).order_by(
+    records = db.query(Signal).filter(
+        Signal.signal_type == "EARLY_ENTRY"
+    ).order_by(
         Signal.created_at.desc()
     ).limit(limit).all()
 
     return {
         "plan": user.plan,
-        "limit": limit,
-        "signals": [
-            {
-                "id": item.id,
-                "pair": item.pair,
-                "direction": item.direction,
-                "signal_type": item.signal_type,
-                "entry": item.entry,
-                "stop_loss": item.stop_loss,
-                "take_profit": item.take_profit,
-                "timeframe": item.timeframe,
-                "created_at": (
-                    item.created_at.isoformat()
-                    if item.created_at else None
-                )
-            }
-            for item in signals
-        ]
+        "signals": [signal_public_data(item) for item in records]
     }
 
 
@@ -1202,23 +1247,7 @@ def signal_history(
 
     return {
         "plan": user.plan,
-        "history": [
-            {
-                "id": item.id,
-                "pair": item.pair,
-                "direction": item.direction,
-                "signal_type": item.signal_type,
-                "entry": item.entry,
-                "stop_loss": item.stop_loss,
-                "take_profit": item.take_profit,
-                "timeframe": item.timeframe,
-                "created_at": (
-                    item.created_at.isoformat()
-                    if item.created_at else None
-                )
-            }
-            for item in records
-        ]
+        "history": [signal_public_data(item) for item in records]
     }
 
 
@@ -1256,39 +1285,6 @@ def notification_history(
 
 
 # =====================================================
-# CURRENT MARKET SCAN
-# ADMIN ONLY
-# =====================================================
-
-@app.get("/api/scan")
-def scan(
-    force: bool = False,
-    request: Request = None,
-    db: Session = Depends(get_db)
-):
-    if request is None:
-        raise HTTPException(
-            status_code=401,
-            detail="Authentication required"
-        )
-
-    require_admin(request, db)
-
-    try:
-        result = scan_all(force=force)
-        process_scan_result(result)
-        return result
-
-    except Exception as error:
-        logger.exception("Manual scan failed")
-
-        raise HTTPException(
-            status_code=500,
-            detail=f"Scanner error: {str(error)}"
-        )
-
-
-# =====================================================
 # ADMIN DASHBOARD OVERVIEW
 # =====================================================
 
@@ -1300,29 +1296,28 @@ def admin_overview(
     require_admin(request, db)
 
     total_users = db.query(User).count()
-
     active_users = db.query(User).filter(
-        User.active == True
+        User.active.is_(True)
     ).count()
-
     vip_users = db.query(User).filter(
         User.plan == "VIP"
     ).count()
-
-    total_signals = db.query(Signal).count()
-
-    total_notifications = db.query(
-        NotificationLog
+    total_admins = db.query(User).filter(
+        User.role == "admin"
     ).count()
+    total_signals = db.query(Signal).count()
+    total_notifications = db.query(NotificationLog).count()
 
     return {
         "total_users": total_users,
         "active_users": active_users,
         "free_users": total_users - vip_users,
         "vip_users": vip_users,
+        "total_admins": total_admins,
         "total_signals": total_signals,
         "total_notifications": total_notifications,
         "scanner_enabled": SCANNER_ENABLED,
+        "system_status": "ONLINE",
         "execution_enabled": False
     }
 
@@ -1343,16 +1338,9 @@ def admin_users(
     ).limit(500).all()
 
     return {
-        "users": [
-            user_public_data(user)
-            for user in users
-        ]
+        "users": [user_public_data(user) for user in users]
     }
 
-
-# =====================================================
-# ADMIN PLAN MANAGEMENT
-# =====================================================
 
 @app.put("/api/admin/users/{user_id}/plan")
 def admin_update_plan(
@@ -1371,15 +1359,10 @@ def admin_update_plan(
             detail="Plan must be FREE or VIP"
         )
 
-    user = db.query(User).filter(
-        User.id == user_id
-    ).first()
+    user = db.query(User).filter(User.id == user_id).first()
 
     if not user:
-        raise HTTPException(
-            status_code=404,
-            detail="User not found"
-        )
+        raise HTTPException(status_code=404, detail="User not found")
 
     if user.role == "admin" and plan != "VIP":
         raise HTTPException(
@@ -1396,10 +1379,6 @@ def admin_update_plan(
     }
 
 
-# =====================================================
-# ADMIN ACCOUNT ACTIVATION
-# =====================================================
-
 @app.put("/api/admin/users/{user_id}/active")
 def admin_update_active(
     user_id: int,
@@ -1409,15 +1388,10 @@ def admin_update_active(
 ):
     admin = require_admin(request, db)
 
-    user = db.query(User).filter(
-        User.id == user_id
-    ).first()
+    user = db.query(User).filter(User.id == user_id).first()
 
     if not user:
-        raise HTTPException(
-            status_code=404,
-            detail="User not found"
-        )
+        raise HTTPException(status_code=404, detail="User not found")
 
     if user.id == admin.id:
         raise HTTPException(
@@ -1431,6 +1405,43 @@ def admin_update_active(
     return {
         "status": "updated",
         "user": user_public_data(user)
+    }
+
+
+# =====================================================
+# ADMIN NOTIFICATION LOGS
+# =====================================================
+
+@app.get("/api/admin/logs")
+def admin_logs(
+    request: Request,
+    limit: int = 100,
+    db: Session = Depends(get_db)
+):
+    require_admin(request, db)
+
+    limit = max(1, min(limit, 500))
+
+    records = db.query(NotificationLog).order_by(
+        NotificationLog.created_at.desc()
+    ).limit(limit).all()
+
+    return {
+        "logs": [
+            {
+                "id": item.id,
+                "user_id": item.user_id,
+                "signal_key": item.signal_key,
+                "channel": item.channel,
+                "status": item.status,
+                "message": item.message,
+                "created_at": (
+                    item.created_at.isoformat()
+                    if item.created_at else None
+                )
+            }
+            for item in records
+        ]
     }
 
 
@@ -1457,10 +1468,6 @@ def health():
     }
 
 
-# =====================================================
-# SYSTEM INFORMATION
-# =====================================================
-
 @app.get("/api/info")
 def system_info():
     return {
@@ -1469,29 +1476,24 @@ def system_info():
         "pairs": list(PAIRS.keys()),
         "total_pairs": len(PAIRS),
         "timeframe": TIMEFRAME,
-        "scanner": (
-            "ACTIVE"
-            if SCANNER_ENABLED
-            else "DISABLED"
-        ),
+        "scanner": "ACTIVE" if SCANNER_ENABLED else "DISABLED",
         "execution": "DISABLED",
         "mode": "INDEPENDENT SIGNAL GENERATION",
         "market_data": "Yahoo Finance",
         "timezone": "Africa/Lagos",
-        "membership": [
-            "FREE",
-            "VIP"
-        ],
-        "notifications": [
-            "WHATSAPP",
-            "TELEGRAM"
+        "membership": ["FREE", "VIP"],
+        "notifications": ["WHATSAPP", "TELEGRAM"],
+        "pages": [
+            "/login",
+            "/dashboard",
+            "/scanner",
+            "/early-entry",
+            "/notifications",
+            "/users",
+            "/admin"
         ]
     }
 
-
-# =====================================================
-# ROOT API STATUS
-# =====================================================
 
 @app.get("/api")
 def api_status():
