@@ -1,134 +1,457 @@
+
 <!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#07111f">
-<meta name="description" content="FOREX AI PRO independent Forex market scanner and early-entry dashboard.">
+<meta name="description" content="FOREX AI PRO V4.2 Forex scanner and admin dashboard">
 <link rel="manifest" href="/manifest.json">
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/icon.svg">
-<title>FOREX AI PRO</title>
+<title>FOREX AI PRO V4.2</title>
+
 <style>
 :root{color-scheme:dark;--bg:#07111f;--panel:#101e31;--panel2:#14253b;--line:#263b56;--text:#eaf2ff;--muted:#93a8c2;--green:#24d69a;--red:#ff657a;--gold:#f5c76a;--blue:#69a9ff}
-*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at top,#173454,var(--bg) 55%);color:var(--text);font-family:Arial,system-ui,sans-serif}
-.wrap{max-width:1100px;margin:auto;padding:18px;padding-bottom:calc(24px + env(safe-area-inset-bottom))}
-header{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;padding:8px 0 18px}
-.brand{display:flex;align-items:center;gap:12px}.logo{width:52px;height:52px;border-radius:15px;background:linear-gradient(135deg,var(--green),#2377d9);display:grid;place-items:center;color:#061322;font-weight:900;font-size:21px}
-h1{font-size:21px;margin:0}.sub,.muted,.small{color:var(--muted)}.sub{font-size:11px;margin-top:5px;letter-spacing:.5px}
-.actions{display:flex;gap:8px;flex-wrap:wrap}.btn{border:1px solid var(--line);border-radius:11px;padding:11px 14px;background:var(--panel);color:white;font-weight:700}
-.primary{background:#1769bd;border-color:#287ed1}.notice{padding:13px 15px;background:#332a19;border:1px solid #725b2b;border-radius:13px;color:#ffe1a0;font-size:12px;line-height:1.6}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(circle at top,#173454,var(--bg) 55%);color:var(--text);font-family:Arial,system-ui,sans-serif}
+.wrap{max-width:1150px;margin:auto;padding:16px;padding-bottom:30px}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 0 18px}
+.brand{display:flex;align-items:center;gap:12px}
+.logo{width:48px;height:48px;border-radius:14px;background:linear-gradient(135deg,var(--green),#2377d9);display:grid;place-items:center;color:#061322;font-weight:900;font-size:20px}
+h1{font-size:20px;margin:0}
+.sub,.small,.muted{color:var(--muted)}
+.sub{font-size:10px;margin-top:5px}
+.actions,.nav{display:flex;gap:8px;flex-wrap:wrap}
+.btn{border:1px solid var(--line);border-radius:10px;padding:11px 14px;background:var(--panel);color:white;font-weight:bold;cursor:pointer}
+.btn.primary{background:#1769bd;border-color:#287ed1}
+.btn:disabled{opacity:.5}
+.nav{margin:12px 0 18px;border-bottom:1px solid var(--line);padding-bottom:12px}
+.nav button.active{background:#1769bd;border-color:#287ed1}
+.page{display:none}
+.page.active{display:block}
+.notice{padding:13px;background:#332a19;border:1px solid #725b2b;border-radius:12px;color:#ffe1a0;font-size:12px;line-height:1.6}
 .status{display:inline-block;border:1px solid #1b664e;color:var(--green);border-radius:20px;padding:8px 11px;font-size:11px}
-.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:11px;margin:16px 0}.card{background:linear-gradient(145deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:15px;padding:16px;min-width:0}
-.label{font-size:11px;color:var(--muted)}.value{font-size:25px;font-weight:800;margin-top:8px}.small{font-size:11px;margin-top:7px}
-.section{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:22px 0 11px;flex-wrap:wrap}.section h2{font-size:17px;margin:0}
-.best{display:grid;grid-template-columns:1fr 2fr;gap:11px}.bestmain{display:flex;justify-content:space-between;align-items:center;gap:8px}.bestmain strong{font-size:24px}
-.levels{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.level{background:#091728;padding:11px;border-radius:10px;overflow-wrap:anywhere}.level b{display:block;margin-top:7px;font-size:14px}
-.pill{display:inline-block;padding:7px 9px;border-radius:20px;font-size:10px;font-weight:800}.buy{color:#8af3cb;background:#0c4939}.sell{color:#ff9eaa;background:#552331}.wait{color:#d4dfec;background:#29394d}
-.tablebox{overflow-x:auto;border:1px solid var(--line);border-radius:14px;background:var(--panel)}table{width:100%;border-collapse:collapse;min-width:820px}th,td{text-align:left;padding:12px;border-bottom:1px solid var(--line);font-size:11px;white-space:nowrap}th{color:var(--muted);background:#0c192a}
-.error{color:#ff9eaa;font-size:12px;line-height:1.5}.footer{color:var(--muted);font-size:11px;line-height:1.6;margin-top:22px}
-.early-card{border:1px solid #8b6a2c;background:linear-gradient(145deg,#342b19,#172236);margin-bottom:16px}.early-row{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}.early-title{color:#ffe1a0;font-weight:800;font-size:14px}.early-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin-top:14px}.early-grid .level{background:#111d2d}.early-empty{color:var(--muted);font-size:13px;margin-top:10px}
-@media(max-width:760px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.best{grid-template-columns:1fr}.early-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.wrap{padding:13px;padding-bottom:calc(20px + env(safe-area-inset-bottom))}}
-@media(max-width:380px){h1{font-size:18px}.card{padding:12px}.value{font-size:22px}.btn{padding:10px}}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:11px;margin:15px 0}
+.card{background:linear-gradient(145deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:14px;padding:15px;min-width:0}
+.label{font-size:11px;color:var(--muted)}
+.value{font-size:25px;font-weight:800;margin-top:8px}
+.small{font-size:11px;margin-top:7px}
+.section{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:22px 0 11px;flex-wrap:wrap}
+.section h2{font-size:17px;margin:0}
+.best{display:grid;grid-template-columns:1fr 2fr;gap:11px}
+.bestmain{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.bestmain strong{font-size:24px}
+.levels{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.level{background:#091728;padding:11px;border-radius:10px;overflow-wrap:anywhere}
+.level b{display:block;margin-top:7px;font-size:14px}
+.pill{display:inline-block;padding:7px 9px;border-radius:20px;font-size:10px;font-weight:800}
+.buy{color:#8af3cb;background:#0c4939}
+.sell{color:#ff9eaa;background:#552331}
+.wait{color:#d4dfec;background:#29394d}
+.tablebox{overflow-x:auto;border:1px solid var(--line);border-radius:13px;background:var(--panel)}
+table{width:100%;border-collapse:collapse;min-width:700px}
+th,td{text-align:left;padding:12px;border-bottom:1px solid var(--line);font-size:11px;white-space:nowrap}
+th{color:var(--muted);background:#0c192a}
+.early-card{border:1px solid #8b6a2c;background:linear-gradient(145deg,#342b19,#172236)}
+.early-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin-top:14px}
+.error{color:#ff9eaa;font-size:12px;line-height:1.5}
+.admin-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.admin-box{background:#091728;border:1px solid var(--line);padding:15px;border-radius:12px}
+.field{width:100%;padding:12px;background:#091728;border:1px solid var(--line);border-radius:9px;color:white;margin:7px 0 14px}
+.form{max-width:440px;margin:25px auto}
+.admin-message{font-size:12px;color:var(--gold);line-height:1.6;margin-top:12px}
+.footer{color:var(--muted);font-size:11px;line-height:1.6;margin-top:22px}
+@media(max-width:760px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.best{grid-template-columns:1fr}.early-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.admin-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:400px){.admin-grid{grid-template-columns:1fr}.value{font-size:21px}.wrap{padding:11px}}
 </style>
 </head>
+
 <body>
 <main class="wrap">
+
 <header>
- <div class="brand"><div class="logo">FX</div><div><h1>FOREX AI PRO <span style="color:var(--blue)">V4.2</span></h1><div class="sub">INDEPENDENT FOREX MARKET SCANNER</div></div></div>
- <div class="actions"><span class="status" id="status">● STARTING</span><button class="btn primary" id="refresh">Refresh scan</button><button class="btn" id="notify">Enable alerts</button><button class="btn" id="install" hidden>Install app</button></div>
+<div class="brand">
+<div class="logo">FX</div>
+<div>
+<h1>FOREX AI PRO <span style="color:var(--blue)">V4.2</span></h1>
+<div class="sub">INDEPENDENT FOREX MARKET SCANNER</div>
+</div>
+</div>
+<div class="actions">
+<span class="status" id="status">● STARTING</span>
+<button class="btn primary" id="refresh">Refresh scan</button>
+<button class="btn" id="notify">Enable alerts</button>
+</div>
 </header>
-<div class="notice"><b>MARKET DATA:</b> Yahoo Finance prices may be delayed or differ from broker quotes. FOREX AI PRO provides analysis and signals only. No HFM connection, no MT5 connection, and no automatic trade execution.</div>
-<section class="grid">
- <div class="card"><div class="label">PAIRS MONITORED</div><div class="value" id="pairCount">14</div><div class="small">Currency pairs</div></div>
- <div class="card"><div class="label">BUY SIGNALS</div><div class="value" id="buyCount" style="color:var(--green)">0</div><div class="small">Qualified setups</div></div>
- <div class="card"><div class="label">SELL SIGNALS</div><div class="value" id="sellCount" style="color:var(--red)">0</div><div class="small">Qualified setups</div></div>
- <div class="card"><div class="label">EXECUTION</div><div class="value" style="color:var(--gold)">OFF</div><div class="small">Analysis only</div></div>
-</section>
 
-<div class="section"><h2>10-Minute Early Entry Signals</h2><span class="small" id="earlyStatus">Waiting for early monitor…</span></div>
-<section class="card early-card">
- <div class="early-row"><div class="early-title">EARLY WARNING — NOT A CONFIRMED TRADE</div><span class="pill wait" id="earlyCount">0 ALERTS</span></div>
- <div id="earlySignals" class="early-empty">No early setup detected yet. The scanner checks for developing setups and only displays alerts near the planned 15-minute entry window.</div>
- <div class="small">Alerts are provisional. Verify the latest broker price and wait for confirmation before entering.</div>
-</section>
+<div class="notice">
+<b>MARKET DATA:</b> Yahoo Finance prices may be delayed.
+FOREX AI PRO provides analysis and signals only.
+No automatic trade execution.
+</div>
 
-<div class="section"><h2>Best Trading Opportunity</h2><span class="small" id="scanTime">Waiting for scan…</span></div>
+<div class="nav">
+<button class="btn active" data-page="scanner">Scanner</button>
+<button class="btn" data-page="early">Early Signals</button>
+<button class="btn" data-page="admin">Admin Dashboard</button>
+</div>
+
+<!-- SCANNER -->
+<section class="page active" id="scanner">
+
+<div class="grid">
+<div class="card"><div class="label">PAIRS MONITORED</div><div class="value" id="pairCount">14</div><div class="small">Currency pairs</div></div>
+<div class="card"><div class="label">BUY SIGNALS</div><div class="value" id="buyCount" style="color:var(--green)">0</div><div class="small">Qualified setups</div></div>
+<div class="card"><div class="label">SELL SIGNALS</div><div class="value" id="sellCount" style="color:var(--red)">0</div><div class="small">Qualified setups</div></div>
+<div class="card"><div class="label">EXECUTION</div><div class="value" style="color:var(--gold)">OFF</div><div class="small">Analysis only</div></div>
+</div>
+
+<div class="section"><h2>Best Trading Opportunity</h2><span class="small" id="scanTime">Waiting for scan...</span></div>
+
 <section class="best">
- <div class="card bestmain"><div><div class="label">TOP QUALIFIED SETUP</div><strong id="bestPair">—</strong><div class="small" id="bestMeta">Waiting for market data</div></div><span class="pill wait" id="bestSignal">WAIT</span></div>
- <div class="card"><div class="levels"><div class="level"><div class="label">ENTRY</div><b id="bestEntry">—</b></div><div class="level"><div class="label">STOP LOSS</div><b id="bestSL">—</b></div><div class="level"><div class="label">TAKE PROFIT</div><b id="bestTP">—</b></div></div><div class="small">Risk/reward target: 1:2 (where provided by scanner)</div><div class="small" id="entryTime">Entry time: —</div></div>
+<div class="card bestmain">
+<div>
+<div class="label">TOP QUALIFIED SETUP</div>
+<strong id="bestPair">—</strong>
+<div class="small" id="bestMeta">Waiting for market data</div>
+</div>
+<span class="pill wait" id="bestSignal">WAIT</span>
+</div>
+<div class="card">
+<div class="levels">
+<div class="level"><div class="label">ENTRY</div><b id="bestEntry">—</b></div>
+<div class="level"><div class="label">STOP LOSS</div><b id="bestSL">—</b></div>
+<div class="level"><div class="label">TAKE PROFIT</div><b id="bestTP">—</b></div>
+</div>
+<div class="small" id="entryTime">Entry time: —</div>
+</div>
 </section>
+
 <div class="section"><h2>Forex Pair Scanner</h2><span class="small">15-minute completed candles</span></div>
-<div class="tablebox"><table><thead><tr><th>PAIR</th><th>PRICE</th><th>SIGNAL</th><th>BUY / SELL</th><th>RSI</th><th>ENTRY</th><th>STOP LOSS</th><th>TAKE PROFIT</th></tr></thead><tbody id="rows"><tr><td colspan="8">Waiting for market data…</td></tr></tbody></table></div>
+<div class="tablebox">
+<table>
+<thead><tr><th>PAIR</th><th>PRICE</th><th>SIGNAL</th><th>BUY / SELL</th><th>RSI</th><th>ENTRY</th><th>STOP LOSS</th><th>TAKE PROFIT</th></tr></thead>
+<tbody id="rows"><tr><td colspan="8">Waiting for market data...</td></tr></tbody>
+</table>
+</div>
+
 <div class="section"><h2>System Information</h2></div>
-<div class="card"><div class="small" id="marketStatus">Market status: Checking…</div><div class="small" id="dataStatus">Data status: Waiting…</div><div class="small" id="lastUpdated">Last scan: —</div><div class="small">Refreshes every 60 seconds while the app is open.</div><div class="error" id="errors"></div></div>
-<footer class="footer">FOREX AI PRO is an independent technical-analysis research tool. Signals are not guaranteed to be profitable. Verify current prices and risk before making any trading decision. The installed app shell may open offline, but live market data requires an internet connection and an available backend.</footer>
+<div class="card">
+<div class="small" id="marketStatus">Market status: Checking...</div>
+<div class="small" id="dataStatus">Data status: Waiting...</div>
+<div class="small" id="lastUpdated">Last scan: —</div>
+<div class="error" id="errors"></div>
+</div>
+</section>
+
+<!-- EARLY SIGNALS -->
+<section class="page" id="early">
+<div class="section"><h2>10-Minute Early Entry Signals</h2><span class="small" id="earlyStatus">Waiting...</span></div>
+<div class="card early-card">
+<div class="section"><strong>EARLY WARNING — NOT A CONFIRMED TRADE</strong><span class="pill wait" id="earlyCount">0 ALERTS</span></div>
+<div id="earlySignals" class="small">No early setup detected yet.</div>
+<div class="small">Verify broker prices and wait for confirmation before entering.</div>
+</div>
+</section>
+
+<!-- ADMIN DASHBOARD -->
+<section class="page" id="admin">
+<div class="section"><h2>Administration Dashboard</h2><span class="pill wait" id="adminStatus">NOT CONNECTED</span></div>
+
+<div id="adminLogin" class="card form">
+<h2>Administrator Login</h2>
+<p class="small">Sign in with your administrator account.</p>
+<label class="label" for="adminUsername">Username</label>
+<input class="field" id="adminUsername" autocomplete="username" placeholder="Admin username">
+<label class="label" for="adminPassword">Password</label>
+<input class="field" id="adminPassword" type="password" autocomplete="current-password" placeholder="Admin password">
+<button class="btn primary" id="adminLoginBtn" style="width:100%">Login to Admin</button>
+<div class="error" id="adminError"></div>
+</div>
+
+<div id="adminPanel" hidden>
+<div class="actions" style="margin-bottom:15px">
+<button class="btn primary" id="adminRefresh">Refresh Admin Data</button>
+<button class="btn" id="adminLogout">Logout</button>
+</div>
+
+<div class="admin-grid">
+<div class="admin-box"><div class="label">TOTAL USERS</div><div class="value" id="totalUsers">—</div></div>
+<div class="admin-box"><div class="label">ACTIVE USERS</div><div class="value" id="activeUsers">—</div></div>
+<div class="admin-box"><div class="label">TOTAL SIGNALS</div><div class="value" id="totalSignals">—</div></div>
+<div class="admin-box"><div class="label">SYSTEM STATUS</div><div class="value" id="systemStatus">—</div></div>
+<div class="admin-box"><div class="label">REGISTERED ADMINS</div><div class="value" id="totalAdmins">—</div></div>
+<div class="admin-box"><div class="label">EXECUTION STATUS</div><div class="value">OFF</div></div>
+</div>
+
+<div class="section"><h2>User Management</h2></div>
+<div class="tablebox">
+<table>
+<thead><tr><th>USER</th><th>EMAIL</th><th>STATUS</th><th>REGISTERED</th></tr></thead>
+<tbody id="userRows"><tr><td colspan="4">No user data loaded.</td></tr></tbody>
+</table>
+</div>
+
+<div class="section"><h2>Recent Admin Activity</h2></div>
+<div class="card"><div id="adminLogs" class="small">No activity data loaded.</div></div>
+<div class="admin-message" id="adminInfo">Administrator information will appear here.</div>
+</div>
+
+<div class="card admin-message">
+Admin login requires secure backend authentication. This page alone does not create an administrator account or grant admin privileges.
+</div>
+</section>
+
+<footer class="footer">
+FOREX AI PRO V4.2 is an independent technical-analysis research tool.
+Signals are not guaranteed to be profitable. Verify current prices and
+risk before trading. Live market data requires an internet connection.
+</footer>
 </main>
+
 <script>
 const $=id=>document.getElementById(id);
 let scanning=false;
-let installPrompt=null;
-const notifiedEarlyKeys=new Set();
-window.addEventListener("beforeinstallprompt",event=>{event.preventDefault();installPrompt=event;$("install").hidden=false;});
-$("install").addEventListener("click",async()=>{if(!installPrompt)return;installPrompt.prompt();await installPrompt.userChoice;installPrompt=null;$("install").hidden=true;});
-$("notify").addEventListener("click",async()=>{
- if(!("Notification" in window)){alert("This browser does not support notifications.");return;}
- const permission=await Notification.requestPermission();
- $("notify").textContent=permission==="granted"?"Alerts enabled":"Alerts not enabled";
-});
+let notifiedEarlyKeys=new Set();
+let adminToken=null;
+
 function safe(v){return v===null||v===undefined?"—":v;}
-function pill(direction){const cls=direction==="BUY"?"buy":direction==="SELL"?"sell":"wait";return `<span class="pill ${cls}">${direction||"WAIT"}</span>`;}
+
+function pill(direction){
+const cls=direction==="BUY"?"buy":direction==="SELL"?"sell":"wait";
+return `<span class="pill ${cls}">${direction||"WAIT"}</span>`;
+}
+
+/* PAGE NAVIGATION */
+document.querySelectorAll("[data-page]").forEach(button=>{
+button.addEventListener("click",()=>{
+document.querySelectorAll("[data-page]").forEach(b=>b.classList.remove("active"));
+document.querySelectorAll(".page").forEach(p=>p.classList.remove("active"));
+button.classList.add("active");
+$(button.dataset.page).classList.add("active");
+});
+});
+
+/* NOTIFICATIONS */
+$("notify").addEventListener("click",async()=>{
+if(!("Notification" in window)){
+alert("Notifications are not supported.");
+return;
+}
+const permission=await Notification.requestPermission();
+$("notify").textContent=permission==="granted"?"Alerts enabled":"Alerts not enabled";
+});
+
+/* EARLY SIGNALS */
 function showEarlySignals(signals,status){
- $("earlyStatus").textContent="Early monitor: "+(status||"UNKNOWN");
- $("earlyCount").textContent=(signals.length||0)+" ALERT"+(signals.length===1?"":"S");
- if(!signals.length){$("earlySignals").innerHTML="No early setup detected right now.";return;}
- $("earlySignals").innerHTML=signals.map((x,i)=>{
-  const key=[x.pair,x.direction,x.expected_entry_time_utc].join("|");
-  if(!notifiedEarlyKeys.has(key)){
-   notifiedEarlyKeys.add(key);
-   if("Notification" in window && Notification.permission==="granted"){
-    try{new Notification("FOREX AI PRO — EARLY "+x.direction,{body:x.pair+" | Expected entry "+safe(x.expected_entry_time_local)+" | Entry "+safe(x.entry)});}catch(e){}
-   }
-  }
-  return `<div style="border-top:1px solid #725b2b;padding-top:13px;margin-top:13px">
-   <div class="early-row"><strong>${safe(x.pair)}</strong>${pill(x.direction)}<span class="pill wait">EARLY ENTRY · ${safe(x.minutes_until_expected_entry)} min</span></div>
-   <div class="early-grid">
-    <div class="level"><div class="label">EXPECTED ENTRY</div><b>${safe(x.entry)}</b></div>
-    <div class="level"><div class="label">STOP LOSS</div><b>${safe(x.stop_loss)}</b></div>
-    <div class="level"><div class="label">TAKE PROFIT</div><b>${safe(x.take_profit)}</b></div>
-    <div class="level"><div class="label">ENTRY TIME (LAGOS)</div><b>${safe(x.expected_entry_time_local)}</b></div>
-    <div class="level"><div class="label">SCORE</div><b>${safe(x.confluence)}</b></div>
-   </div><div class="small">${safe(x.warning)}</div>
-  </div>`;
- }).join("");
+$("earlyStatus").textContent="Early monitor: "+safe(status);
+$("earlyCount").textContent=signals.length+" ALERT"+(signals.length===1?"":"S");
+
+if(!signals.length){
+$("earlySignals").textContent="No early setup detected right now.";
+return;
 }
+
+$("earlySignals").innerHTML=signals.map(x=>{
+const key=[x.pair,x.direction,x.expected_entry_time_utc].join("|");
+if(!notifiedEarlyKeys.has(key)){
+notifiedEarlyKeys.add(key);
+if("Notification" in window&&Notification.permission==="granted"){
+try{
+new Notification("FOREX AI PRO — EARLY "+x.direction,{
+body:x.pair+" | Expected entry "+safe(x.expected_entry_time_local)+" | Entry "+safe(x.entry)
+});
+}catch(e){}
+}
+}
+return `
+<div style="border-top:1px solid #725b2b;padding:13px 0">
+<div><strong>${safe(x.pair)}</strong> ${pill(x.direction)}</div>
+<div class="early-grid">
+<div class="level"><div class="label">EXPECTED ENTRY</div><b>${safe(x.entry)}</b></div>
+<div class="level"><div class="label">STOP LOSS</div><b>${safe(x.stop_loss)}</b></div>
+<div class="level"><div class="label">TAKE PROFIT</div><b>${safe(x.take_profit)}</b></div>
+<div class="level"><div class="label">ENTRY TIME</div><b>${safe(x.expected_entry_time_local)}</b></div>
+<div class="level"><div class="label">SCORE</div><b>${safe(x.confluence)}</b></div>
+</div>
+<div class="small">${safe(x.warning)}</div>
+</div>`;
+}).join("");
+}
+
+/* SCANNER */
 async function scan(){
- if(scanning)return;scanning=true;$("status").textContent="● SCANNING";$("refresh").disabled=true;
- try{
-  const response=await fetch("/api/scan",{cache:"no-store"});
-  if(!response.ok)throw new Error("Scanner request failed: "+response.status);
-  const data=await response.json(),results=data.results||[];
-  $("pairCount").textContent=data.pairs_requested||results.length||14;
-  $("buyCount").textContent=results.filter(x=>x.direction==="BUY").length;
-  $("sellCount").textContent=results.filter(x=>x.direction==="SELL").length;
-  $("marketStatus").textContent="Market status: "+(data.market_status||"UNKNOWN");
-  $("dataStatus").textContent="Data status: "+(data.data_status||"UNKNOWN");
-  showEarlySignals(data.early_signals||[],data.early_monitor_status);
-  $("rows").innerHTML=results.length?results.map(x=>`<tr><td><b>${safe(x.pair)}</b></td><td>${safe(x.price)}</td><td>${pill(x.direction)}</td><td>${safe(x.buy_score)} / ${safe(x.sell_score)}</td><td>${safe(x.rsi)}</td><td>${safe(x.entry)}</td><td>${safe(x.stop_loss)}</td><td>${safe(x.take_profit)}</td></tr>`).join(""):`<tr><td colspan="8">No usable market data returned.</td></tr>`;
-  const best=data.best_opportunity;
-  if(best){
-   $("bestPair").textContent=safe(best.pair);$("bestSignal").textContent=safe(best.direction);$("bestSignal").className="pill "+(best.direction==="BUY"?"buy":best.direction==="SELL"?"sell":"wait");
-   $("bestMeta").textContent="Confluence: "+safe(best.confluence)+" | RSI: "+safe(best.rsi);
-   $("bestEntry").textContent=safe(best.entry);$("bestSL").textContent=safe(best.stop_loss);$("bestTP").textContent=safe(best.take_profit);$("entryTime").textContent="Entry time: "+safe(best.entry_time_local);
-  }else{$("bestPair").textContent="—";$("bestSignal").textContent="WAIT";$("bestSignal").className="pill wait";$("bestMeta").textContent=data.message||"No setup passed current rules.";$("bestEntry").textContent=$("bestSL").textContent=$("bestTP").textContent="—";$("entryTime").textContent="Entry time: —";}
-  const now=new Date();$("scanTime").textContent="Updated "+now.toLocaleTimeString();$("lastUpdated").textContent="Last scan: "+now.toLocaleString();
-  $("errors").textContent=(data.errors||[]).map(e=>e.pair+": "+e.error).join(" | ");$("status").textContent="● SYSTEM ONLINE";
- }catch(error){$("status").textContent="● SCAN ERROR";$("errors").textContent=error.message;}
- finally{scanning=false;$("refresh").disabled=false;}
+if(scanning)return;
+scanning=true;
+$("status").textContent="● SCANNING";
+$("refresh").disabled=true;
+
+try{
+const response=await fetch("/api/scan",{cache:"no-store"});
+if(!response.ok)throw new Error("Scanner request failed: "+response.status);
+const data=await response.json();
+const results=data.results||[];
+
+$("pairCount").textContent=data.pairs_requested||results.length||14;
+$("buyCount").textContent=results.filter(x=>x.direction==="BUY").length;
+$("sellCount").textContent=results.filter(x=>x.direction==="SELL").length;
+$("marketStatus").textContent="Market status: "+safe(data.market_status);
+$("dataStatus").textContent="Data status: "+safe(data.data_status);
+
+showEarlySignals(data.early_signals||[],data.early_monitor_status);
+
+$("rows").innerHTML=results.length?results.map(x=>`
+<tr>
+<td><b>${safe(x.pair)}</b></td>
+<td>${safe(x.price)}</td>
+<td>${pill(x.direction)}</td>
+<td>${safe(x.buy_score)} / ${safe(x.sell_score)}</td>
+<td>${safe(x.rsi)}</td>
+<td>${safe(x.entry)}</td>
+<td>${safe(x.stop_loss)}</td>
+<td>${safe(x.take_profit)}</td>
+</tr>`).join(""):'<tr><td colspan="8">No usable market data returned.</td></tr>';
+
+const best=data.best_opportunity;
+if(best){
+$("bestPair").textContent=safe(best.pair);
+$("bestSignal").textContent=safe(best.direction);
+$("bestSignal").className="pill "+(best.direction==="BUY"?"buy":best.direction==="SELL"?"sell":"wait");
+$("bestMeta").textContent="Confluence: "+safe(best.confluence)+" | RSI: "+safe(best.rsi);
+$("bestEntry").textContent=safe(best.entry);
+$("bestSL").textContent=safe(best.stop_loss);
+$("bestTP").textContent=safe(best.take_profit);
+$("entryTime").textContent="Entry time: "+safe(best.entry_time_local);
+}else{
+$("bestPair").textContent="—";
+$("bestSignal").textContent="WAIT";
+$("bestSignal").className="pill wait";
+$("bestMeta").textContent=data.message||"No setup passed current rules.";
+$("bestEntry").textContent=$("bestSL").textContent=$("bestTP").textContent="—";
+$("entryTime").textContent="Entry time: —";
 }
-$("refresh").addEventListener("click",()=>scan());
-if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("/service-worker.js").catch(err=>console.error("Service worker:",err)));}
-scan();setInterval(()=>{if(!document.hidden)scan();},60000);
+
+const now=new Date();
+$("scanTime").textContent="Updated "+now.toLocaleTimeString();
+$("lastUpdated").textContent="Last scan: "+now.toLocaleString();
+$("errors").textContent=(data.errors||[]).map(e=>e.pair+": "+e.error).join(" | ");
+$("status").textContent="● SYSTEM ONLINE";
+}catch(error){
+$("status").textContent="● SCAN ERROR";
+$("errors").textContent=error.message;
+}finally{
+scanning=false;
+$("refresh").disabled=false;
+}
+}
+$("refresh").addEventListener("click",scan);
+
+/* ADMIN API */
+async function adminRequest(path,options={}){
+if(!adminToken)throw new Error("Administrator login required.");
+const headers={...(options.headers||{}),"Authorization":"Bearer "+adminToken};
+if(options.body)headers["Content-Type"]="application/json";
+
+const response=await fetch(path,{...options,headers,cache:"no-store"});
+const data=await response.json().catch(()=>({}));
+
+if(response.status===401||response.status===403){
+adminToken=null;
+$("adminPanel").hidden=true;
+$("adminLogin").hidden=false;
+throw new Error("Admin session expired or access denied.");
+}
+if(!response.ok)throw new Error(data.detail||data.message||"Admin request failed: "+response.status);
+return data;
+}
+
+$("adminLoginBtn").addEventListener("click",async()=>{
+const username=$("adminUsername").value.trim();
+const password=$("adminPassword").value;
+if(!username||!password){
+$("adminError").textContent="Enter your username and password.";
+return;
+}
+$("adminLoginBtn").disabled=true;
+$("adminError").textContent="Checking credentials...";
+
+try{
+const response=await fetch("/api/admin/login",{
+method:"POST",
+headers:{"Content-Type":"application/json"},
+body:JSON.stringify({username,password}),
+cache:"no-store"
+});
+const data=await response.json().catch(()=>({}));
+if(!response.ok)throw new Error(data.detail||"Admin login failed.");
+if(!data.access_token)throw new Error("Server did not return an access token.");
+
+adminToken=data.access_token;
+$("adminLogin").hidden=true;
+$("adminPanel").hidden=false;
+$("adminStatus").textContent="AUTHENTICATED";
+$("adminPassword").value="";
+$("adminError").textContent="";
+await loadAdminData();
+}catch(error){
+$("adminError").textContent=error.message;
+}finally{
+$("adminLoginBtn").disabled=false;
+}
+});
+
+async function loadAdminData(){
+try{
+const data=await adminRequest("/api/admin/overview");
+$("totalUsers").textContent=safe(data.total_users);
+$("activeUsers").textContent=safe(data.active_users);
+$("totalSignals").textContent=safe(data.total_signals);
+$("systemStatus").textContent=safe(data.system_status);
+$("totalAdmins").textContent=safe(data.total_admins);
+
+const users=await adminRequest("/api/admin/users");
+$("userRows").innerHTML=(users.users||[]).length?
+users.users.map(user=>`
+<tr>
+<td>${safe(user.username)}</td>
+<td>${safe(user.email)}</td>
+<td>${safe(user.status)}</td>
+<td>${safe(user.created_at)}</td>
+</tr>`).join(""):'<tr><td colspan="4">No registered users.</td></tr>';
+
+const logs=await adminRequest("/api/admin/logs");
+$("adminLogs").textContent=(logs.logs||[]).map(log=>
+`${safe(log.timestamp)} — ${safe(log.action)}`
+).join("\n")||"No recent activity.";
+
+$("adminInfo").textContent="Administrator data successfully refreshed.";
+}catch(error){
+$("adminInfo").textContent=error.message;
+}
+}
+
+$("adminRefresh").addEventListener("click",loadAdminData);
+
+$("adminLogout").addEventListener("click",()=>{
+adminToken=null;
+$("adminPanel").hidden=true;
+$("adminLogin").hidden=false;
+$("adminStatus").textContent="LOGGED OUT";
+$("adminInfo").textContent="Administrator session ended.";
+});
+
+/* ANDROID PWA */
+if("serviceWorker" in navigator){
+window.addEventListener("load",()=>{
+navigator.serviceWorker.register("/service-worker.js").catch(error=>console.error(error));
+});
+}
+
+scan();
+setInterval(()=>{
+if(!document.hidden)scan();
+},60000);
 </script>
 </body>
 </html>
