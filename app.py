@@ -17,7 +17,7 @@ import requests
 from fastapi import FastAPI, HTTPException, Depends, Request
 from fastapi.responses import FileResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
-from starlette.middleware.sessions import SessionMiddleware
+from fastapi.middleware.sessions import SessionMiddleware
 from pydantic import BaseModel, Field, EmailStr
 
 from sqlalchemy import (
