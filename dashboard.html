@@ -1,0 +1,442 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#080d18">
+<title>FOREX AI PRO V4.2 - Dashboard</title>
+
+<style>
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    padding: 20px;
+    background: #080d18;
+    color: #fff;
+    font-family: Arial, sans-serif;
+}
+
+.container {
+    max-width: 1100px;
+    margin: auto;
+}
+
+header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    border-bottom: 1px solid #26344c;
+    padding-bottom: 20px;
+}
+
+.logo {
+    color: #20d69b;
+    font-size: 22px;
+    font-weight: bold;
+}
+
+.subtitle {
+    color: #91a0b6;
+    font-size: 12px;
+    margin-top: 5px;
+}
+
+button {
+    border: none;
+    border-radius: 8px;
+    padding: 11px 15px;
+    background: #16bd88;
+    color: #06130f;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+button:disabled {
+    opacity: .6;
+    cursor: wait;
+}
+
+.logout {
+    background: #39212b;
+    color: #ff9eae;
+}
+
+h2 {
+    margin-top: 28px;
+}
+
+.muted {
+    color: #94a3b8;
+}
+
+.status {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin: 20px 0;
+}
+
+.pill {
+    background: #132b28;
+    color: #55e5b3;
+    border: 1px solid #205746;
+    padding: 9px 12px;
+    border-radius: 20px;
+    font-size: 12px;
+}
+
+.grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+    gap: 14px;
+    margin: 22px 0;
+}
+
+.card {
+    background: #111a2b;
+    border: 1px solid #26344c;
+    border-radius: 12px;
+    padding: 19px;
+}
+
+.card p {
+    color: #94a3b8;
+    font-size: 13px;
+    margin: 0 0 12px;
+}
+
+.number {
+    font-size: 27px;
+    font-weight: bold;
+    color: #20d69b;
+}
+
+.actions {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin: 20px 0;
+}
+
+.secondary {
+    background: #24344b;
+    color: #fff;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    min-width: 650px;
+}
+
+th, td {
+    padding: 13px 10px;
+    text-align: left;
+    border-bottom: 1px solid #26344c;
+    font-size: 13px;
+}
+
+th {
+    color: #91a0b6;
+}
+
+.table-wrap {
+    overflow-x: auto;
+}
+
+.buy {
+    color: #39e5a7;
+    font-weight: bold;
+}
+
+.sell {
+    color: #ff8495;
+    font-weight: bold;
+}
+
+#message {
+    color: #20d69b;
+    font-size: 13px;
+    margin: 12px 0;
+}
+
+footer {
+    text-align: center;
+    color: #64748b;
+    font-size: 12px;
+    margin: 35px 0 10px;
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+<header>
+    <div>
+        <div class="logo">FOREX AI PRO V4.2</div>
+        <div class="subtitle">Intelligent Forex Analysis Platform</div>
+    </div>
+
+    <button class="logout" id="logoutButton">Logout</button>
+</header>
+
+<section>
+    <h2>Welcome, <span id="userEmail">Trader</span></h2>
+    <p class="muted">
+        Your personal forex analysis dashboard.
+    </p>
+
+    <div class="status">
+        <span class="pill" id="membership">Loading membership...</span>
+        <span class="pill">ANALYSIS ONLY</span>
+        <span class="pill">AUTO TRADING DISABLED</span>
+    </div>
+</section>
+
+<section class="grid">
+
+    <div class="card">
+        <p>Total Signals</p>
+        <div class="number" id="totalSignals">--</div>
+    </div>
+
+    <div class="card">
+        <p>Confirmed Signals</p>
+        <div class="number" id="confirmedSignals">--</div>
+    </div>
+
+    <div class="card">
+        <p>Early Signals</p>
+        <div class="number" id="earlySignals">--</div>
+    </div>
+
+    <div class="card">
+        <p>Pairs Monitored</p>
+        <div class="number" id="pairsMonitored">--</div>
+    </div>
+
+</section>
+
+<section class="card">
+    <h3>Market Scanner</h3>
+    <p class="muted">
+        Scan monitored forex pairs for potential trading opportunities.
+    </p>
+
+    <div class="actions">
+        <button id="scanButton">Run Market Scan</button>
+        <button class="secondary" id="refreshButton">
+            Refresh Dashboard
+        </button>
+    </div>
+
+    <div id="message" role="status"></div>
+</section>
+
+<section class="card" style="margin-top:22px;">
+    <h3>Latest Forex Signals</h3>
+
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>Pair</th>
+                    <th>Direction</th>
+                    <th>Type</th>
+                    <th>Entry</th>
+                    <th>Stop Loss</th>
+                    <th>Take Profit</th>
+                </tr>
+            </thead>
+
+            <tbody id="signalsTable">
+                <tr>
+                    <td colspan="6">Loading signals...</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<footer>
+    FOREX AI PRO V4.2<br>
+    Market analysis only. No automatic trade execution.
+</footer>
+
+</div>
+
+<script>
+const message = document.getElementById("message");
+const scanButton = document.getElementById("scanButton");
+
+async function apiRequest(url, options = {}) {
+    const response = await fetch(url, {
+        ...options,
+        credentials: "same-origin",
+        headers: {
+            ...(options.headers || {})
+        }
+    });
+
+    const data = await response.json();
+
+    if (response.status === 401) {
+        window.location.replace("/login");
+        throw new Error("Please log in again.");
+    }
+
+    if (!response.ok) {
+        throw new Error(data.detail || "Request failed.");
+    }
+
+    return data;
+}
+
+async function loadDashboard() {
+    try {
+        const data = await apiRequest("/api/dashboard/overview");
+
+        document.getElementById("userEmail").textContent =
+            data.user.email;
+
+        document.getElementById("membership").textContent =
+            "PLAN: " + data.user.plan;
+
+        document.getElementById("totalSignals").textContent =
+            data.total_signals;
+
+        document.getElementById("confirmedSignals").textContent =
+            data.confirmed_signals;
+
+        document.getElementById("earlySignals").textContent =
+            data.early_signals;
+
+        document.getElementById("pairsMonitored").textContent =
+            data.pairs_monitored;
+
+        if (data.execution_enabled !== false) {
+            throw new Error("Unexpected execution setting.");
+        }
+
+        await loadSignals();
+
+    } catch (error) {
+        message.textContent = error.message;
+    }
+}
+
+async function loadSignals() {
+    const table = document.getElementById("signalsTable");
+
+    try {
+        const data = await apiRequest("/api/signals?limit=20");
+
+        table.replaceChildren();
+
+        if (!data.signals || data.signals.length === 0) {
+            const row = document.createElement("tr");
+            const cell = document.createElement("td");
+
+            cell.colSpan = 6;
+            cell.textContent = "No signals available yet.";
+
+            row.appendChild(cell);
+            table.appendChild(row);
+            return;
+        }
+
+        data.signals.forEach(signal => {
+            const row = document.createElement("tr");
+
+            const values = [
+                signal.pair,
+                signal.direction,
+                signal.signal_type,
+                signal.entry || "--",
+                signal.stop_loss || "--",
+                signal.take_profit || "--"
+            ];
+
+            values.forEach((value, index) => {
+                const cell = document.createElement("td");
+                cell.textContent = value;
+
+                if (index === 1) {
+                    cell.className =
+                        signal.direction === "BUY" ? "buy" :
+                        signal.direction === "SELL" ? "sell" : "";
+                }
+
+                row.appendChild(cell);
+            });
+
+            table.appendChild(row);
+        });
+
+    } catch (error) {
+        table.replaceChildren();
+
+        const row = document.createElement("tr");
+        const cell = document.createElement("td");
+
+        cell.colSpan = 6;
+        cell.textContent = error.message;
+
+        row.appendChild(cell);
+        table.appendChild(row);
+    }
+}
+
+scanButton.addEventListener("click", async () => {
+    scanButton.disabled = true;
+    scanButton.textContent = "Scanning...";
+    message.textContent = "Market analysis in progress...";
+
+    try {
+        await apiRequest("/api/scan", {
+            method: "GET"
+        });
+
+        message.textContent =
+            "Scan completed. Refreshing signals...";
+
+        await loadDashboard();
+
+    } catch (error) {
+        message.textContent = error.message;
+    } finally {
+        scanButton.disabled = false;
+        scanButton.textContent = "Run Market Scan";
+    }
+});
+
+document.getElementById("refreshButton")
+.addEventListener("click", loadDashboard);
+
+document.getElementById("logoutButton")
+.addEventListener("click", async () => {
+    try {
+        await apiRequest("/api/logout", {
+            method: "POST"
+        });
+
+        window.location.replace("/login");
+
+    } catch (error) {
+        message.textContent = error.message;
+    }
+});
+
+loadDashboard();
+</script>
+
+</body>
+</html>
