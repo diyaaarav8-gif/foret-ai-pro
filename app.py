@@ -40,7 +40,7 @@ from scanner import scan_all, PAIRS, TIMEFRAME
 # FOREX AI PRO V4.2.0
 # =====================================================
 
-APP_VERSION = "4.3.0"
+APP_VERSION = "4.3.1"
 PRODUCT_NAME = "FOREX AI PRO V4.3"
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -832,7 +832,7 @@ def users_page(request: Request, db: Session = Depends(get_db)):
 @app.get("/admin")
 def admin_page(request: Request, db: Session = Depends(get_db)):
     page_admin(request, db)
-    return page_response("admin.html")
+    return RedirectResponse("/users", status_code=303)
 
 
 # =====================================================
