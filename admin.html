@@ -1,0 +1,300 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#080d18">
+<title>FOREX AI PRO V4.2 | Admin</title>
+
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#080d18;color:#fff;font-family:Arial,sans-serif;padding:18px}
+.container{max-width:1100px;margin:auto}
+header{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:25px}
+.logo{font-size:23px;font-weight:bold;color:#20d69b}
+button,select{padding:10px;border:0;border-radius:7px;cursor:pointer}
+button{background:#16bd88;color:#06130f;font-weight:bold}
+button:disabled{opacity:.5}
+.logout{background:#e05265;color:white}
+.refresh{background:#263b57;color:white}
+h2{font-size:18px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:12px}
+.card{background:#111a2b;border:1px solid #26344c;border-radius:12px;padding:17px;margin-bottom:15px}
+.stat{font-size:26px;color:#20d69b;font-weight:bold;margin-top:10px}
+.muted{color:#9ba9bd;font-size:13px}
+.table-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;min-width:650px;font-size:13px}
+th,td{padding:12px 9px;text-align:left;border-bottom:1px solid #26344c}
+th{color:#20d69b}
+select{background:#091222;color:white;border:1px solid #34435c}
+.action{display:flex;gap:7px;align-items:center;flex-wrap:wrap}
+.small{padding:8px;font-size:12px}
+.vip{color:#20d69b}
+.free{color:#ffbd69}
+.disabled{color:#ff7285}
+#message{padding:12px;margin:12px 0;border-radius:8px;display:none;overflow-wrap:anywhere}
+.error{display:block!important;background:#451b27;color:#ffb4c0}
+.success{display:block!important;background:#123b30;color:#8df3c9}
+.log{padding:12px 0;border-bottom:1px solid #26344c;font-size:13px}
+@media(max-width:500px){body{padding:12px}.logo{font-size:19px}}
+</style>
+</head>
+
+<body>
+<div class="container">
+
+<header>
+ <div>
+  <div class="logo">FOREX AI PRO</div>
+  <div class="muted">V4.2 Administrator Dashboard</div>
+ </div>
+ <div class="action">
+  <button class="refresh" onclick="loadAll()">Refresh</button>
+  <button class="logout" onclick="logout()">Logout</button>
+ </div>
+</header>
+
+<div id="message" role="status"></div>
+
+<div class="grid">
+ <div class="card">Total Users<div class="stat" id="totalUsers">—</div></div>
+ <div class="card">Active Users<div class="stat" id="activeUsers">—</div></div>
+ <div class="card">VIP Members<div class="stat" id="vipUsers">—</div></div>
+ <div class="card">FREE Members<div class="stat" id="freeUsers">—</div></div>
+ <div class="card">Administrators<div class="stat" id="admins">—</div></div>
+ <div class="card">Total Signals<div class="stat" id="signals">—</div></div>
+ <div class="card">Notifications<div class="stat" id="notifications">—</div></div>
+</div>
+
+<div class="card">
+ <h2>System Overview</h2>
+ <p>System Status: <strong class="vip" id="systemStatus">Loading...</strong></p>
+ <p>Scanner: <strong id="scannerStatus">—</strong></p>
+ <p>Automated Trading: <strong>DISABLED</strong></p>
+ <p class="muted">Analysis only. No automated trade execution.</p>
+</div>
+
+<div class="card">
+ <h2>User Management</h2>
+ <p class="muted">Grant VIP, remove VIP, disable or reactivate accounts.</p>
+ <div class="table-wrap">
+ <table>
+ <thead>
+ <tr>
+ <th>ID</th>
+ <th>Email</th>
+ <th>Role</th>
+ <th>Plan</th>
+ <th>Status</th>
+ <th>Actions</th>
+ </tr>
+ </thead>
+ <tbody id="usersTable">
+ <tr><td colspan="6">Loading users...</td></tr>
+ </tbody>
+ </table>
+ </div>
+</div>
+
+<div class="card">
+ <h2>Notification Logs</h2>
+ <div id="logs" class="muted">Loading logs...</div>
+</div>
+
+<div class="muted" style="text-align:center;padding:20px">
+ FOREX AI PRO V4.2.0 · Administrator Panel
+</div>
+
+</div>
+
+<script>
+const messageBox = document.getElementById("message");
+
+function showMessage(text,type="success"){
+ messageBox.textContent=text;
+ messageBox.className=type;
+}
+
+async function api(url,options={}){
+ const response=await fetch(url,{
+  credentials:"same-origin",
+  ...options,
+  headers:{
+   "Content-Type":"application/json",
+   ...(options.headers||{})
+  }
+ });
+
+ let data={};
+ try{data=await response.json()}catch(e){}
+
+ if(response.status===401){
+  window.location.replace("/login");
+  throw new Error("Please log in again.");
+ }
+
+ if(response.status===403){
+  throw new Error("Administrator access required.");
+ }
+
+ if(!response.ok){
+  throw new Error(data.detail||"Request failed.");
+ }
+
+ return data;
+}
+
+async function loadOverview(){
+ const data=await api("/api/admin/overview");
+
+ document.getElementById("totalUsers").textContent=data.total_users;
+ document.getElementById("activeUsers").textContent=data.active_users;
+ document.getElementById("vipUsers").textContent=data.vip_users;
+ document.getElementById("freeUsers").textContent=data.free_users;
+ document.getElementById("admins").textContent=data.total_admins;
+ document.getElementById("signals").textContent=data.total_signals;
+ document.getElementById("notifications").textContent=data.total_notifications;
+ document.getElementById("systemStatus").textContent=data.system_status;
+ document.getElementById("scannerStatus").textContent=
+  data.scanner_enabled?"ENABLED":"DISABLED";
+}
+
+async function loadUsers(){
+ const data=await api("/api/admin/users");
+ const tbody=document.getElementById("usersTable");
+
+ tbody.replaceChildren();
+
+ if(!data.users.length){
+  tbody.textContent="No users found.";
+  return;
+ }
+
+ data.users.forEach(user=>{
+  const tr=document.createElement("tr");
+
+  function cell(value,cls){
+   const td=document.createElement("td");
+   td.textContent=value;
+   if(cls)td.className=cls;
+   tr.appendChild(td);
+  }
+
+  cell(user.id);
+  cell(user.email);
+  cell(user.role);
+  cell(user.plan,user.plan==="VIP"?"vip":"free");
+  cell(user.status,user.active?"vip":"disabled");
+
+  const actions=document.createElement("td");
+  const wrap=document.createElement("div");
+  wrap.className="action";
+
+  const plan=document.createElement("select");
+  ["FREE","VIP"].forEach(value=>{
+   const option=document.createElement("option");
+   option.value=value;
+   option.textContent=value;
+   plan.appendChild(option);
+  });
+  plan.value=user.plan;
+
+  const save=document.createElement("button");
+  save.className="small";
+  save.textContent="Save Plan";
+  save.onclick=()=>updatePlan(user.id,plan.value);
+
+  const active=document.createElement("button");
+  active.className="small";
+  active.textContent=user.active?"Disable":"Reactivate";
+  active.style.background=user.active?"#e05265":"#16bd88";
+  active.style.color=user.active?"white":"#06130f";
+  active.onclick=()=>updateActive(user.id,!user.active);
+
+  wrap.append(plan,save,active);
+  actions.appendChild(wrap);
+  tr.appendChild(actions);
+
+  tbody.appendChild(tr);
+ });
+}
+
+async function updatePlan(id,plan){
+ try{
+  await api(`/api/admin/users/${id}/plan`,{
+   method:"PUT",
+   body:JSON.stringify({plan})
+  });
+  showMessage("Membership updated successfully.");
+  await loadAll();
+ }catch(e){showMessage(e.message,"error")}
+}
+
+async function updateActive(id,active){
+ const action=active?"reactivate":"disable";
+ if(!confirm(`Are you sure you want to ${action} this account?`))return;
+
+ try{
+  await api(`/api/admin/users/${id}/active`,{
+   method:"PUT",
+   body:JSON.stringify({active})
+  });
+  showMessage("Account status updated.");
+  await loadAll();
+ }catch(e){showMessage(e.message,"error")}
+}
+
+async function loadLogs(){
+ const data=await api("/api/admin/logs?limit=100");
+ const container=document.getElementById("logs");
+ container.replaceChildren();
+
+ if(!data.logs.length){
+  container.textContent="No notification logs available.";
+  return;
+ }
+
+ data.logs.forEach(log=>{
+  const item=document.createElement("div");
+  item.className="log";
+
+  const line=document.createElement("div");
+  line.textContent=`User #${log.user_id} · ${log.channel} · ${log.status}`;
+
+  const details=document.createElement("div");
+  details.className="muted";
+  details.textContent=
+   `${log.created_at||""} · ${log.message||""}`;
+
+  item.append(line,details);
+  container.appendChild(item);
+ });
+}
+
+async function loadAll(){
+ try{
+  await loadOverview();
+  await loadUsers();
+  await loadLogs();
+  showMessage("Dashboard refreshed successfully.");
+ }catch(e){
+  showMessage(e.message,"error");
+ }
+}
+
+async function logout(){
+ if(!confirm("Are you sure you want to log out?"))return;
+
+ try{
+  await api("/api/logout",{method:"POST"});
+  window.location.replace("/login");
+ }catch(e){
+  showMessage(e.message,"error");
+ }
+}
+
+loadAll();
+</script>
+</body>
+</html>
