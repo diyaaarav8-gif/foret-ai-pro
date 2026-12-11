@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Early Entry | FOREX AI PRO</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 20px;
+      background: #0b1220;
+      color: #e5e7eb;
+      font-family: Arial, sans-serif;
+    }
+    header, main { max-width: 1100px; margin: auto; }
+    header { margin-bottom: 25px; }
+    nav { display: flex; flex-wrap: wrap; gap: 12px; margin: 18px 0; }
+    nav a {
+      color: #93c5fd;
+      text-decoration: none;
+      background: #172338;
+      padding: 10px 14px;
+      border-radius: 7px;
+    }
+    h1 { margin-bottom: 8px; }
+    .notice {
+      background: #3b2b12;
+      border: 1px solid #a16207;
+      color: #fde68a;
+      padding: 14px;
+      border-radius: 9px;
+      margin: 18px 0;
+    }
+    .panel {
+      background: #111c2e;
+      border: 1px solid #26364d;
+      border-radius: 10px;
+      padding: 18px;
+      margin-bottom: 18px;
+    }
+    button {
+      background: #2563eb;
+      color: white;
+      border: 0;
+      border-radius: 7px;
+      padding: 11px 16px;
+      cursor: pointer;
+    }
+    button:disabled { opacity: .6; cursor: wait; }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; min-width: 650px; }
+    th, td {
+      padding: 12px;
+      border-bottom: 1px solid #26364d;
+      text-align: left;
+    }
+    th { color: #93c5fd; }
+    .muted { color: #9ca3af; }
+    .status { color: #fbbf24; font-weight: bold; }
+    #message { margin-top: 12px; }
+  </style>
+</head>
+<body>
+<header>
+  <h1>Early Entry Signals</h1>
+  <p class="muted">FOREX AI PRO — V4.2</p>
+  <nav>
+    <a href="/dashboard">Dashboard</a>
+    <a href="/scanner">Scanner</a>
+    <a href="/early-entry">Early Entry</a>
+    <a href="/notifications">Notifications</a>
+  </nav>
+</header>
+
+<main>
+  <div class="notice">
+    <strong>Important:</strong> Early-entry signals are preliminary warnings,
+    not confirmed trade setups. Always wait for confirmation and manage risk.
+  </div>
+
+  <section class="panel">
+    <h2>Early Warnings</h2>
+    <p class="muted">These signals are for analysis only. No trades are executed.</p>
+    <button id="refreshBtn" onclick="loadSignals()">Refresh Signals</button>
+    <p id="message" class="muted">Loading signals...</p>
+  </section>
+
+  <section class="panel">
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Pair</th>
+            <th>Direction</th>
+            <th>Signal</th>
+            <th>Timeframe</th>
+            <th>Confidence</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody id="signalsBody">
+          <tr><td colspan="6">Loading...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</main>
+
+<script>
+  const bodyElement = document.getElementById("signalsBody");
+  const messageElement = document.getElementById("message");
+  const refreshButton = document.getElementById("refreshBtn");
+
+  function getValue(item, keys, fallback = "—") {
+    for (const key of keys) {
+      if (item && item[key] !== undefined && item[key] !== null) {
+        return item[key];
+      }
+    }
+    return fallback;
+  }
+
+  function renderSignals(data) {
+    const signals = Array.isArray(data)
+      ? data
+      : (data.signals || data.data || []);
+
+    bodyElement.innerHTML = "";
+
+    if (!Array.isArray(signals) || signals.length === 0) {
+      bodyElement.innerHTML =
+        '<tr><td colspan="6">No early-entry warnings available.</td></tr>';
+      return;
+    }
+
+    signals.forEach(item => {
+      const row = document.createElement("tr");
+      const values = [
+        getValue(item, ["pair", "symbol"]),
+        getValue(item, ["direction", "signal"]),
+        getValue(item, ["signal", "type", "setup"]),
+        getValue(item, ["timeframe", "interval"]),
+        getValue(item, ["confidence", "score"]),
+        "PRELIMINARY"
+      ];
+
+      values.forEach(value => {
+        const cell = document.createElement("td");
+        cell.textContent = String(value);
+        if (value === "PRELIMINARY") cell.className = "status";
+        row.appendChild(cell);
+      });
+
+      bodyElement.appendChild(row);
+    });
+  }
+
+  async function loadSignals() {
+    refreshButton.disabled = true;
+    messageElement.textContent = "Loading early-entry signals...";
+
+    try {
+      const response = await fetch("/api/early-entry", {
+        method: "GET",
+        credentials: "same-origin"
+      });
+
+      if (response.status === 401) {
+        window.location.href = "/login";
+        return;
+      }
+
+      if (!response.ok) {
+        throw new Error("Could not load signals. Server returned " + response.status);
+      }
+
+      const data = await response.json();
+      renderSignals(data);
+      messageElement.textContent = "Early-entry data updated.";
+    } catch (error) {
+      bodyElement.innerHTML =
+        '<tr><td colspan="6">Unable to load early-entry signals.</td></tr>';
+      messageElement.textContent = error.message;
+    } finally {
+      refreshButton.disabled = false;
+    }
+  }
+
+  loadSignals();
+</script>
+</body>
+</html>
