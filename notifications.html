@@ -1,0 +1,887 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#080d18">
+<title>Notifications | FOREX AI PRO</title>
+
+<style>
+:root {
+    --bg: #080d18;
+    --card: #111a2b;
+    --border: #24334b;
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --green: #22c55e;
+    --blue: #3b82f6;
+    --red: #ef4444;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    padding: 20px;
+    background: var(--bg);
+    color: var(--text);
+    font-family: Arial, sans-serif;
+}
+
+.container {
+    width: 100%;
+    max-width: 1000px;
+    margin: auto;
+}
+
+.header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 15px;
+    margin-bottom: 25px;
+}
+
+.header h1 {
+    font-size: 25px;
+    margin: 0;
+}
+
+.header p {
+    color: var(--muted);
+    font-size: 13px;
+}
+
+button, a.button {
+    border: none;
+    border-radius: 8px;
+    padding: 12px 16px;
+    color: white;
+    font-weight: bold;
+    cursor: pointer;
+    text-decoration: none;
+    display: inline-block;
+    font-size: 13px;
+}
+
+.back {
+    background: #26364e;
+}
+
+.primary {
+    background: var(--blue);
+}
+
+.success {
+    background: #15803d;
+}
+
+.danger {
+    background: #991b1b;
+}
+
+.card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 22px;
+    margin-bottom: 20px;
+}
+
+.card h2 {
+    font-size: 18px;
+    margin: 0 0 8px;
+}
+
+.description {
+    color: var(--muted);
+    font-size: 13px;
+    line-height: 1.6;
+    margin-bottom: 20px;
+}
+
+.status {
+    display: inline-block;
+    padding: 6px 10px;
+    border-radius: 20px;
+    font-size: 11px;
+    font-weight: bold;
+    background: #374151;
+    color: #d1d5db;
+}
+
+.status.online {
+    background: #14532d;
+    color: #86efac;
+}
+
+.status.offline {
+    background: #7f1d1d;
+    color: #fecaca;
+}
+
+.field {
+    margin-bottom: 17px;
+}
+
+.field label {
+    display: block;
+    margin-bottom: 8px;
+    font-size: 13px;
+    font-weight: bold;
+}
+
+input[type="tel"] {
+    width: 100%;
+    padding: 13px;
+    background: #080d18;
+    color: white;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    outline: none;
+    font-size: 14px;
+}
+
+input:focus {
+    border-color: var(--blue);
+}
+
+.toggle-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 15px;
+    margin: 18px 0;
+}
+
+.toggle-row strong {
+    font-size: 14px;
+}
+
+.toggle-row small {
+    display: block;
+    color: var(--muted);
+    font-size: 12px;
+    margin-top: 5px;
+}
+
+input[type="checkbox"] {
+    width: 20px;
+    height: 20px;
+    accent-color: var(--green);
+    cursor: pointer;
+}
+
+.consent {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    font-size: 12px;
+    color: var(--muted);
+    line-height: 1.6;
+    margin: 20px 0;
+}
+
+.history-item {
+    padding: 15px;
+    background: #0b1322;
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    margin-top: 12px;
+}
+
+.history-top {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    align-items: center;
+}
+
+.history-item p {
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+}
+
+.history-item time {
+    color: var(--muted);
+    font-size: 11px;
+}
+
+.notice {
+    display: none;
+    padding: 13px;
+    margin-bottom: 18px;
+    border-radius: 8px;
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+.notice.show {
+    display: block;
+}
+
+.notice.error {
+    background: #451a1a;
+    color: #fecaca;
+}
+
+.notice.success-message {
+    background: #14532d;
+    color: #bbf7d0;
+}
+
+.empty {
+    color: var(--muted);
+    font-size: 13px;
+    padding: 20px 0;
+}
+
+.telegram-link {
+    display: none;
+    margin-top: 15px;
+}
+
+.telegram-link a {
+    color: #60a5fa;
+    font-size: 13px;
+    font-weight: bold;
+}
+
+.footer {
+    text-align: center;
+    color: var(--muted);
+    font-size: 11px;
+    margin-top: 30px;
+}
+
+@media(max-width:600px) {
+    body {
+        padding: 13px;
+    }
+
+    .header h1 {
+        font-size: 20px;
+    }
+
+    .card {
+        padding: 17px;
+    }
+
+    .header {
+        flex-wrap: wrap;
+    }
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+    <div class="header">
+        <div>
+            <h1>Notifications</h1>
+            <p>Manage your FOREX AI PRO alerts.</p>
+        </div>
+
+        <button class="back" onclick="goDashboard()">
+            Dashboard
+        </button>
+    </div>
+
+    <div id="notice" class="notice"></div>
+
+    <!-- WHATSAPP -->
+
+    <section class="card">
+
+        <div class="history-top">
+            <h2>WhatsApp Alerts</h2>
+            <span id="whatsappStatus" class="status">
+                Loading...
+            </span>
+        </div>
+
+        <p class="description">
+            Receive Forex signal alerts directly through WhatsApp.
+            Your international phone number and consent are required.
+        </p>
+
+        <div class="field">
+            <label for="whatsappPhone">
+                WhatsApp Phone Number
+            </label>
+
+            <input
+                type="tel"
+                id="whatsappPhone"
+                placeholder="+2348012345678"
+                autocomplete="tel"
+            >
+        </div>
+
+        <label class="consent">
+            <input type="checkbox" id="whatsappConsent">
+
+            <span>
+                I agree to receive Forex signal notifications
+                from FOREX AI PRO through WhatsApp.
+                I understand that I can disable these alerts
+                whenever I want.
+            </span>
+        </label>
+
+        <div class="toggle-row">
+            <div>
+                <strong>Enable WhatsApp Alerts</strong>
+                <small>Receive new signal notifications.</small>
+            </div>
+
+            <input
+                type="checkbox"
+                id="whatsappEnabled"
+            >
+        </div>
+
+        <button
+            class="success"
+            onclick="saveWhatsApp()"
+            id="whatsappSave"
+        >
+            Save WhatsApp Settings
+        </button>
+
+    </section>
+
+
+    <!-- TELEGRAM -->
+
+    <section class="card">
+
+        <div class="history-top">
+            <h2>Telegram Alerts</h2>
+            <span id="telegramStatus" class="status">
+                Loading...
+            </span>
+        </div>
+
+        <p class="description">
+            Connect your Telegram account to receive
+            Forex signals directly from your Telegram bot.
+        </p>
+
+        <div class="toggle-row">
+            <div>
+                <strong>Telegram Connection</strong>
+                <small id="telegramDescription">
+                    Checking connection...
+                </small>
+            </div>
+
+            <span id="telegramConnection" class="status">
+                Checking...
+            </span>
+        </div>
+
+        <button
+            class="primary"
+            onclick="connectTelegram()"
+            id="telegramConnect"
+        >
+            Connect Telegram
+        </button>
+
+        <div class="telegram-link" id="telegramLink">
+            <a id="telegramBotLink"
+               href="#"
+               target="_blank"
+               rel="noopener noreferrer">
+                Open Telegram Bot
+            </a>
+        </div>
+
+        <div class="toggle-row">
+            <div>
+                <strong>Enable Telegram Alerts</strong>
+                <small>Receive new Forex signal notifications.</small>
+            </div>
+
+            <input
+                type="checkbox"
+                id="telegramEnabled"
+            >
+        </div>
+
+        <button
+            class="success"
+            onclick="saveTelegram()"
+            id="telegramSave"
+        >
+            Save Telegram Settings
+        </button>
+
+    </section>
+
+
+    <!-- NOTIFICATION HISTORY -->
+
+    <section class="card">
+
+        <div class="history-top">
+            <h2>Notification History</h2>
+
+            <button
+                class="primary"
+                onclick="loadHistory()"
+            >
+                Refresh
+            </button>
+        </div>
+
+        <p class="description">
+            View your recent WhatsApp and Telegram notification
+            delivery records.
+        </p>
+
+        <div id="notificationHistory">
+            <p class="empty">Loading notification history...</p>
+        </div>
+
+    </section>
+
+
+    <div class="footer">
+        FOREX AI PRO V4.2 · ANALYSIS ONLY<br><br>
+        Trading execution is disabled.
+    </div>
+
+</div>
+
+
+<script>
+
+const API = "/api";
+
+let telegramConnected = false;
+
+function showNotice(message, type = "success-message") {
+    const notice = document.getElementById("notice");
+
+    notice.textContent = message;
+    notice.className = "notice show " + type;
+
+    window.scrollTo({
+        top: 0,
+        behavior: "smooth"
+    });
+}
+
+async function apiRequest(url, options = {}) {
+
+    const response = await fetch(API + url, {
+        credentials: "same-origin",
+        ...options,
+        headers: {
+            "Content-Type": "application/json",
+            ...(options.headers || {})
+        }
+    });
+
+    let data = {};
+
+    try {
+        data = await response.json();
+    } catch (error) {
+        data = {};
+    }
+
+    if (response.status === 401) {
+        window.location.href = "/login";
+        throw new Error("Please log in again.");
+    }
+
+    if (!response.ok) {
+        throw new Error(
+            data.detail || "Request failed. Please try again."
+        );
+    }
+
+    return data;
+}
+
+function setStatus(elementId, active, activeText, inactiveText) {
+
+    const element = document.getElementById(elementId);
+
+    element.textContent = active ? activeText : inactiveText;
+
+    element.className = "status " +
+        (active ? "online" : "offline");
+}
+
+function goDashboard() {
+    window.location.href = "/dashboard";
+}
+
+
+// =================================
+// LOAD ACCOUNT SETTINGS
+// =================================
+
+async function loadSettings() {
+
+    try {
+
+        const data = await apiRequest("/me");
+        const user = data.user;
+
+        document.getElementById("whatsappPhone").value =
+            user.whatsapp_phone || "";
+
+        document.getElementById("whatsappEnabled").checked =
+            Boolean(user.whatsapp_enabled);
+
+        document.getElementById("whatsappConsent").checked =
+            Boolean(user.whatsapp_enabled);
+
+        document.getElementById("telegramEnabled").checked =
+            Boolean(user.telegram_enabled);
+
+        telegramConnected = Boolean(user.telegram_connected);
+
+        setStatus(
+            "whatsappStatus",
+            Boolean(user.whatsapp_enabled),
+            "Enabled",
+            "Disabled"
+        );
+
+        setStatus(
+            "telegramConnection",
+            telegramConnected,
+            "Connected",
+            "Not connected"
+        );
+
+        setStatus(
+            "telegramStatus",
+            Boolean(user.telegram_enabled),
+            "Enabled",
+            "Disabled"
+        );
+
+        document.getElementById("telegramDescription").textContent =
+            telegramConnected
+                ? "Your Telegram account is connected."
+                : "Connect your Telegram account first.";
+
+        document.getElementById("telegramConnect").textContent =
+            telegramConnected
+                ? "Reconnect Telegram"
+                : "Connect Telegram";
+
+        document.getElementById("telegramEnabled").disabled =
+            !telegramConnected;
+
+    } catch (error) {
+
+        showNotice(error.message, "error");
+    }
+}
+
+
+// =================================
+// SAVE WHATSAPP SETTINGS
+// =================================
+
+async function saveWhatsApp() {
+
+    const phone = document.getElementById("whatsappPhone").value.trim();
+
+    const enabled =
+        document.getElementById("whatsappEnabled").checked;
+
+    const consent =
+        document.getElementById("whatsappConsent").checked;
+
+    if (!phone) {
+        showNotice(
+            "Enter your WhatsApp phone number.",
+            "error"
+        );
+        return;
+    }
+
+    if (enabled && !consent) {
+        showNotice(
+            "You must agree to receive WhatsApp notifications.",
+            "error"
+        );
+        return;
+    }
+
+    const button = document.getElementById("whatsappSave");
+    button.disabled = true;
+    button.textContent = "Saving...";
+
+    try {
+
+        await apiRequest("/notifications/whatsapp", {
+            method: "PUT",
+            body: JSON.stringify({
+                phone: phone,
+                enabled: enabled,
+                consent: consent
+            })
+        });
+
+        setStatus(
+            "whatsappStatus",
+            enabled,
+            "Enabled",
+            "Disabled"
+        );
+
+        showNotice("WhatsApp settings saved successfully.");
+
+    } catch (error) {
+
+        showNotice(error.message, "error");
+
+    } finally {
+
+        button.disabled = false;
+        button.textContent = "Save WhatsApp Settings";
+    }
+}
+
+
+// =================================
+// CONNECT TELEGRAM
+// =================================
+
+async function connectTelegram() {
+
+    const button = document.getElementById("telegramConnect");
+
+    button.disabled = true;
+    button.textContent = "Connecting...";
+
+    try {
+
+        const data = await apiRequest(
+            "/notifications/telegram/connect",
+            {
+                method: "POST",
+                body: JSON.stringify({})
+            }
+        );
+
+        if (!data.bot_link) {
+            throw new Error("Telegram bot link was not returned.");
+        }
+
+        const link = document.getElementById("telegramBotLink");
+
+        link.href = data.bot_link;
+
+        document.getElementById("telegramLink").style.display = "block";
+
+        showNotice(
+            "Telegram connection link is ready. Open the bot and press Start."
+        );
+
+        button.textContent = "Open Telegram Bot";
+
+        button.onclick = function() {
+            window.open(
+                data.bot_link,
+                "_blank",
+                "noopener,noreferrer"
+            );
+        };
+
+    } catch (error) {
+
+        showNotice(error.message, "error");
+
+        button.textContent = "Connect Telegram";
+
+    } finally {
+
+        button.disabled = false;
+    }
+}
+
+
+// =================================
+// SAVE TELEGRAM SETTINGS
+// =================================
+
+async function saveTelegram() {
+
+    const enabled =
+        document.getElementById("telegramEnabled").checked;
+
+    if (enabled && !telegramConnected) {
+        showNotice(
+            "Connect Telegram before enabling alerts.",
+            "error"
+        );
+        return;
+    }
+
+    const button = document.getElementById("telegramSave");
+
+    button.disabled = true;
+    button.textContent = "Saving...";
+
+    try {
+
+        const whatsappEnabled =
+            document.getElementById("whatsappEnabled").checked;
+
+        await apiRequest("/notifications/preferences", {
+            method: "PUT",
+            body: JSON.stringify({
+                whatsapp_enabled: whatsappEnabled,
+                telegram_enabled: enabled
+            })
+        });
+
+        setStatus(
+            "telegramStatus",
+            enabled,
+            "Enabled",
+            "Disabled"
+        );
+
+        showNotice("Telegram settings saved successfully.");
+
+    } catch (error) {
+
+        showNotice(error.message, "error");
+
+    } finally {
+
+        button.disabled = false;
+        button.textContent = "Save Telegram Settings";
+    }
+}
+
+
+// =================================
+// NOTIFICATION HISTORY
+// =================================
+
+function escapeHTML(value) {
+
+    return String(value ?? "").replace(
+        /[&<>"']/g,
+        character => ({
+            "&": "&amp;",
+            "<": "&lt;",
+            ">": "&gt;",
+            '"': "&quot;",
+            "'": "&#039;"
+        })[character]
+    );
+}
+
+async function loadHistory() {
+
+    const container =
+        document.getElementById("notificationHistory");
+
+    container.innerHTML =
+        '<p class="empty">Loading history...</p>';
+
+    try {
+
+        const data = await apiRequest(
+            "/notifications/history"
+        );
+
+        const records = data.notifications || [];
+
+        if (!records.length) {
+
+            container.innerHTML =
+                '<p class="empty">No notification history yet.</p>';
+
+            return;
+        }
+
+        container.innerHTML = records.map(item => {
+
+            const sent = item.status === "sent";
+
+            const channel =
+                escapeHTML(item.channel.toUpperCase());
+
+            const status =
+                escapeHTML(item.status.toUpperCase());
+
+            const message =
+                escapeHTML(item.message || "No additional details.");
+
+            const date = item.created_at
+                ? escapeHTML(
+                    new Date(item.created_at).toLocaleString()
+                  )
+                : "Unknown date";
+
+            return `
+                <div class="history-item">
+
+                    <div class="history-top">
+
+                        <strong>${channel}</strong>
+
+                        <span class="status ${
+                            sent ? "online" : "offline"
+                        }">
+                            ${status}
+                        </span>
+
+                    </div>
+
+                    <p>${message}</p>
+
+                    <time>${date}</time>
+
+                </div>
+            `;
+
+        }).join("");
+
+    } catch (error) {
+
+        container.innerHTML =
+            '<p class="empty">Could not load notification history.</p>';
+    }
+}
+
+
+// =================================
+// INITIALIZE PAGE
+// =================================
+
+async function initializePage() {
+
+    await loadSettings();
+
+    await loadHistory();
+}
+
+initializePage();
+
+</script>
+
+</body>
+</html>
