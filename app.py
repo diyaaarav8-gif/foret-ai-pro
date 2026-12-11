@@ -1,4 +1,3 @@
-
 import os
 import re
 import json
@@ -37,11 +36,11 @@ from scanner import scan_all, PAIRS, TIMEFRAME
 
 
 # =====================================================
-# FOREX AI PRO V4.2.0
+# FOREX AI PRO V4.3.0
 # =====================================================
 
-APP_VERSION = "4.2.0"
-PRODUCT_NAME = "FOREX AI PRO V4.2"
+APP_VERSION = "4.3.0"
+PRODUCT_NAME = "FOREX AI PRO V4.3"
 
 BASE_DIR = Path(__file__).resolve().parent
 TEMPLATES_DIR = BASE_DIR / "templates"
@@ -51,6 +50,7 @@ TEMPLATES_DIR.mkdir(exist_ok=True)
 STATIC_DIR.mkdir(exist_ok=True)
 
 SECRET_KEY = os.getenv("SECRET_KEY", "").strip()
+SECRET_KEY_PERSISTENT = bool(SECRET_KEY)
 if not SECRET_KEY:
     SECRET_KEY = secrets.token_urlsafe(48)
     logging.warning(
@@ -76,10 +76,17 @@ COOKIE_SECURE = (
     os.getenv("COOKIE_SECURE", "false").lower() == "true"
 )
 
-DATABASE_URL = os.getenv(
-    "DATABASE_URL",
-    "sqlite:///./forex_ai_pro.db"
-)
+# SQLITE_PATH lets you place the SQLite file on a Render persistent disk
+# (for example /var/data/forex_ai_pro.db). DATABASE_URL (Postgres) wins.
+SQLITE_PATH = os.getenv("SQLITE_PATH", "").strip()
+
+DATABASE_URL = os.getenv("DATABASE_URL", "").strip()
+if not DATABASE_URL:
+    DATABASE_URL = (
+        f"sqlite:///{SQLITE_PATH}"
+        if SQLITE_PATH
+        else "sqlite:///./forex_ai_pro.db"
+    )
 
 if DATABASE_URL.startswith("postgres://"):
     DATABASE_URL = DATABASE_URL.replace(
@@ -109,6 +116,53 @@ Base = declarative_base()
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("forex_ai_pro")
+
+
+# =====================================================
+# STORAGE PERSISTENCE CHECK (no secrets are exposed)
+# =====================================================
+
+def _path_on_mounted_disk(path):
+    """True if an ancestor of path (other than '/') is a mount point."""
+    try:
+        current = Path(path).resolve().parent
+        while str(current) not in ("/", current.anchor):
+            if os.path.ismount(str(current)):
+                return True
+            current = current.parent
+    except Exception:
+        pass
+    return False
+
+
+def storage_status():
+    if not DATABASE_URL.startswith("sqlite"):
+        backend, persistent = "postgresql", True
+    else:
+        backend = "sqlite"
+        persistent = bool(SQLITE_PATH) and _path_on_mounted_disk(SQLITE_PATH)
+
+    on_render = bool(os.getenv("RENDER"))
+    warnings = []
+
+    if backend == "sqlite" and not persistent:
+        warnings.append(
+            "Database is a local SQLite file on non-persistent storage. "
+            "Accounts and signals will be LOST on redeploy/restart. "
+            "Set DATABASE_URL (Render Postgres) or attach a disk and set SQLITE_PATH."
+        )
+    if not SECRET_KEY_PERSISTENT:
+        warnings.append(
+            "SECRET_KEY is not set. All users are logged out on every restart."
+        )
+
+    return {
+        "database_backend": backend,
+        "database_persistent": persistent,
+        "secret_key_persistent": SECRET_KEY_PERSISTENT,
+        "running_on_render": on_render,
+        "warnings": warnings
+    }
 
 
 # =====================================================
@@ -180,8 +234,42 @@ def utc_now():
     return datetime.now(timezone.utc).replace(tzinfo=None)
 
 
+def ensure_columns(table, columns):
+    """Additive-only migration: add missing columns, never drop/alter data.
+    columns: {name: "SQL TYPE [DEFAULT x]"}"""
+    from sqlalchemy import inspect, text
+    inspector = inspect(engine)
+    if table not in inspector.get_table_names():
+        return
+    existing = {c["name"] for c in inspector.get_columns(table)}
+    for name, ddl in columns.items():
+        if name not in existing:
+            with engine.begin() as conn:
+                conn.execute(text(f'ALTER TABLE {table} ADD COLUMN {name} {ddl}'))
+            logger.info("Migration: added %s.%s", table, name)
+
+
 def initialize_database():
     Base.metadata.create_all(bind=engine)
+
+    status = storage_status()
+    for warning in status["warnings"]:
+        logger.warning("PERSISTENCE WARNING: %s", warning)
+
+    try:
+        db = SessionLocal()
+        try:
+            logger.info(
+                "Database ready (%s, persistent=%s): %d users, %d signals",
+                status["database_backend"],
+                status["database_persistent"],
+                db.query(User).count(),
+                db.query(Signal).count()
+            )
+        finally:
+            db.close()
+    except Exception:
+        logger.exception("Could not count existing records at startup")
 
     if ADMIN_EMAIL:
         db = SessionLocal()
@@ -679,827 +767,4 @@ def run_market_scan(force=False):
         scan_execution_lock.release()
 
 
-def background_scanner():
-    logger.info("FOREX AI PRO background scanner started")
-
-    while not scanner_stop_event.is_set():
-        if SCANNER_ENABLED:
-            try:
-                # scan_all has its own cache, avoiding unnecessary downloads.
-                result = scan_all()
-                process_scan_result(result)
-            except Exception:
-                logger.exception("Background scanner error")
-
-        scanner_stop_event.wait(SCAN_INTERVAL_SECONDS)
-
-    logger.info("FOREX AI PRO background scanner stopped")
-
-
-# =====================================================
-# APPLICATION LIFESPAN
-# =====================================================
-
-@asynccontextmanager
-async def lifespan(app: FastAPI):
-    initialize_database()
-
-    scanner_thread = None
-
-    if SCANNER_ENABLED:
-        scanner_stop_event.clear()
-        scanner_thread = threading.Thread(
-            target=background_scanner,
-            daemon=True,
-            name="forex-ai-scanner"
-        )
-        scanner_thread.start()
-
-    yield
-
-    scanner_stop_event.set()
-
-    if scanner_thread:
-        scanner_thread.join(timeout=5)
-
-
-# =====================================================
-# FASTAPI APPLICATION
-# =====================================================
-
-app = FastAPI(
-    title=PRODUCT_NAME,
-    description="Multi-page Forex analysis, membership and notification platform",
-    version=APP_VERSION,
-    lifespan=lifespan
-)
-
-app.add_middleware(
-    SessionMiddleware,
-    secret_key=SECRET_KEY,
-    session_cookie="forex_ai_session",
-    max_age=60 * 60 * 24 * 7,
-    same_site="lax",
-    https_only=COOKIE_SECURE
-)
-
-app.mount(
-    "/static",
-    StaticFiles(directory=str(STATIC_DIR)),
-    name="static"
-)
-
-
-# =====================================================
-# SEPARATE HTML PAGE ROUTING
-# =====================================================
-
-def page_response(filename):
-    path = TEMPLATES_DIR / filename
-
-    if not path.is_file():
-        raise HTTPException(
-            status_code=404,
-            detail=f"Page file not found: templates/{filename}"
-        )
-
-    return FileResponse(path, media_type="text/html")
-
-
-def page_user(request, db):
-    return get_current_user(request, db)
-
-
-def page_admin(request, db):
-    return require_admin(request, db)
-
-
-@app.get("/")
-def home(request: Request, db: Session = Depends(get_db)):
-    if request.session.get("user_id"):
-        try:
-            user = get_current_user(request, db)
-            if user.role == "admin":
-                return RedirectResponse("/admin", status_code=303)
-            return RedirectResponse("/dashboard", status_code=303)
-        except HTTPException:
-            pass
-
-    return RedirectResponse("/login", status_code=303)
-
-
-@app.get("/login")
-def login_page():
-    return page_response("login.html")
-
-
-@app.get("/dashboard")
-def dashboard_page(request: Request, db: Session = Depends(get_db)):
-    page_user(request, db)
-    return page_response("dashboard.html")
-
-
-@app.get("/scanner")
-def scanner_page(request: Request, db: Session = Depends(get_db)):
-    page_user(request, db)
-    return page_response("scanner.html")
-
-
-@app.get("/early-entry")
-def early_entry_page(request: Request, db: Session = Depends(get_db)):
-    page_user(request, db)
-    return page_response("early_entry.html")
-
-
-@app.get("/notifications")
-def notifications_page(request: Request, db: Session = Depends(get_db)):
-    page_user(request, db)
-    return page_response("notifications.html")
-
-
-@app.get("/users")
-def users_page(request: Request, db: Session = Depends(get_db)):
-    page_admin(request, db)
-    return page_response("users.html")
-
-
-@app.get("/admin")
-def admin_page(request: Request, db: Session = Depends(get_db)):
-    page_admin(request, db)
-    return page_response("admin.html")
-
-
-# =====================================================
-# PWA FILES
-# =====================================================
-
-@app.get("/manifest.json")
-def web_app_manifest():
-    path = BASE_DIR / "manifest.json"
-    if not path.is_file():
-        raise HTTPException(status_code=404, detail="Manifest not found")
-    return FileResponse(
-        path,
-        media_type="application/manifest+json"
-    )
-
-
-@app.get("/service-worker.js")
-def service_worker():
-    path = BASE_DIR / "service-worker.js"
-    if not path.is_file():
-        raise HTTPException(status_code=404, detail="Service worker not found")
-    return FileResponse(
-        path,
-        media_type="application/javascript",
-        headers={"Service-Worker-Allowed": "/"}
-    )
-
-
-@app.get("/icon.svg")
-def app_icon():
-    path = BASE_DIR / "icon.svg"
-    if not path.is_file():
-        raise HTTPException(status_code=404, detail="Icon not found")
-    return FileResponse(path, media_type="image/svg+xml")
-
-
-# =====================================================
-# REGISTRATION
-# =====================================================
-
-@app.post("/api/register")
-def register(
-    data: RegisterRequest,
-    request: Request,
-    db: Session = Depends(get_db)
-):
-    email = str(data.email).strip().lower()
-
-    if db.query(User).filter(User.email == email).first():
-        raise HTTPException(status_code=409, detail="Email already registered")
-
-    role = (
-        "admin"
-        if ADMIN_EMAIL and email == ADMIN_EMAIL
-        else "user"
-    )
-
-    user = User(
-        email=email,
-        password_hash=hash_password(data.password),
-        role=role,
-        plan="VIP" if role == "admin" else "FREE"
-    )
-
-    db.add(user)
-
-    try:
-        db.commit()
-        db.refresh(user)
-    except Exception:
-        db.rollback()
-        raise HTTPException(status_code=409, detail="Could not create account")
-
-    request.session.clear()
-    request.session["user_id"] = user.id
-
-    return {
-        "status": "registered",
-        "user": user_public_data(user)
-    }
-
-
-# =====================================================
-# LOGIN / LOGOUT / ACCOUNT
-# =====================================================
-
-@app.post("/api/login")
-def login(
-    data: LoginRequest,
-    request: Request,
-    db: Session = Depends(get_db)
-):
-    email = str(data.email).strip().lower()
-
-    user = db.query(User).filter(User.email == email).first()
-
-    if not user or not verify_password(data.password, user.password_hash):
-        raise HTTPException(
-            status_code=401,
-            detail="Incorrect email or password"
-        )
-
-    if not user.active:
-        raise HTTPException(
-            status_code=403,
-            detail="Account is disabled"
-        )
-
-    request.session.clear()
-    request.session["user_id"] = user.id
-
-    return {
-        "status": "logged_in",
-        "user": user_public_data(user)
-    }
-
-
-@app.post("/api/logout")
-def logout(request: Request):
-    request.session.clear()
-    return {"status": "logged_out"}
-
-
-@app.get("/api/me")
-def my_account(
-    request: Request,
-    db: Session = Depends(get_db)
-):
-    user = get_current_user(request, db)
-    return {"user": user_public_data(user)}
-
-
-# =====================================================
-# USER DASHBOARD DATA
-# =====================================================
-
-@app.get("/api/dashboard/overview")
-def dashboard_overview(
-    request: Request,
-    db: Session = Depends(get_db)
-):
-    user = get_current_user(request, db)
-
-    total_signals = db.query(Signal).count()
-    confirmed = db.query(Signal).filter(
-        Signal.signal_type == "CONFIRMED"
-    ).count()
-    early = db.query(Signal).filter(
-        Signal.signal_type == "EARLY_ENTRY"
-    ).count()
-
-    return {
-        "user": user_public_data(user),
-        "total_signals": total_signals,
-        "confirmed_signals": confirmed,
-        "early_signals": early,
-        "timeframe": TIMEFRAME,
-        "pairs_monitored": len(PAIRS),
-        "scanner_enabled": SCANNER_ENABLED,
-        "execution_enabled": False,
-        "mode": "ANALYSIS ONLY"
-    }
-
-
-# =====================================================
-# NOTIFICATION PREFERENCES
-# =====================================================
-
-@app.put("/api/notifications/preferences")
-def update_notification_preferences(
-    data: NotificationSettings,
-    request: Request,
-    db: Session = Depends(get_db)
-):
-    user = get_current_user(request, db)
-
-    user.whatsapp_enabled = data.whatsapp_enabled
-    user.telegram_enabled = data.telegram_enabled
-
-    db.commit()
-
-    return {
-        "status": "updated",
-        "whatsapp_enabled": user.whatsapp_enabled,
-        "telegram_enabled": user.telegram_enabled
-    }
-
-
-@app.put("/api/notifications/whatsapp")
-def update_whatsapp(
-    data: WhatsAppSettings,
-    request: Request,
-    db: Session = Depends(get_db)
-):
-    user = get_current_user(request, db)
-
-    phone = (
-        data.phone.strip()
-        .replace(" ", "")
-        .replace("-", "")
-    )
-
-    if not re.fullmatch(r"\+?[1-9]\d{7,14}", phone):
-        raise HTTPException(
-            status_code=400,
-            detail="Use an international phone number, for example +2348012345678"
-        )
-
-    if data.enabled and not data.consent:
-        raise HTTPException(
-            status_code=400,
-            detail="Consent is required before WhatsApp alerts can be enabled"
-        )
-
-    user.whatsapp_phone = phone
-    user.whatsapp_enabled = data.enabled
-    user.whatsapp_consent = data.consent
-
-    db.commit()
-
-    return {
-        "status": "updated",
-        "whatsapp_enabled": user.whatsapp_enabled
-    }
-
-
-# =====================================================
-# TELEGRAM CONNECTION
-# =====================================================
-
-@app.post("/api/notifications/telegram/connect")
-def telegram_connect(
-    request: Request,
-    db: Session = Depends(get_db)
-):
-    user = get_current_user(request, db)
-
-    if not TELEGRAM_BOT_USERNAME:
-        raise HTTPException(
-            status_code=503,
-            detail="Telegram bot username is not configured"
-        )
-
-    token = secrets.token_urlsafe(24)
-    user.telegram_connect_token = token
-    db.commit()
-
-    return {
-        "status": "waiting_for_telegram",
-        "bot_link": f"https://t.me/{TELEGRAM_BOT_USERNAME}?start={token}",
-        "instructions": "Open the bot link and press Start."
-    }
-
-
-@app.post("/api/telegram/webhook")
-async def telegram_webhook(request: Request):
-    if not TELEGRAM_BOT_TOKEN or not TELEGRAM_WEBHOOK_SECRET:
-        raise HTTPException(
-            status_code=503,
-            detail="Telegram webhook not configured"
-        )
-
-    supplied_secret = request.headers.get(
-        "x-telegram-bot-api-secret-token", ""
-    )
-
-    if not hmac.compare_digest(
-        supplied_secret, TELEGRAM_WEBHOOK_SECRET
-    ):
-        raise HTTPException(
-            status_code=403,
-            detail="Invalid webhook secret"
-        )
-
-    update = await request.json()
-    message = update.get("message", {})
-    text_message = message.get("text", "")
-    chat_id = message.get("chat", {}).get("id")
-
-    if not text_message.startswith("/start ") or not chat_id:
-        return {"ok": True}
-
-    token = text_message.split(" ", 1)[1].strip()
-    db = SessionLocal()
-
-    try:
-        user = db.query(User).filter(
-            User.telegram_connect_token == token
-        ).first()
-
-        if user:
-            user.telegram_chat_id = str(chat_id)
-            user.telegram_connect_token = None
-            user.telegram_enabled = True
-            db.commit()
-
-            send_telegram(
-                str(chat_id),
-                "Your FOREX AI PRO Telegram alerts are now connected."
-            )
-    finally:
-        db.close()
-
-    return {"ok": True}
-
-
-# =====================================================
-# LIVE SCANNER
-# Authenticated users can view scans; admin is not required.
-# =====================================================
-
-@app.get("/api/scan")
-def scan(
-    request: Request,
-    force: bool = False,
-    db: Session = Depends(get_db)
-):
-    get_current_user(request, db)
-
-    try:
-        return run_market_scan(force=force)
-    except HTTPException:
-        raise
-    except Exception as error:
-        logger.exception("Manual scan failed")
-        raise HTTPException(
-            status_code=500,
-            detail=f"Scanner error: {str(error)}"
-        )
-
-
-# =====================================================
-# LIVE SIGNALS
-# =====================================================
-
-@app.get("/api/signals")
-def live_signals(
-    request: Request,
-    limit: int = 50,
-    signal_type: str = "",
-    db: Session = Depends(get_db)
-):
-    user = get_current_user(request, db)
-
-    limit = max(1, min(limit, 100))
-
-    if user.plan != "VIP" and user.role != "admin":
-        limit = min(limit, 3)
-
-    query = db.query(Signal)
-
-    if signal_type:
-        normalized_type = signal_type.upper()
-        if normalized_type not in ("CONFIRMED", "EARLY_ENTRY"):
-            raise HTTPException(
-                status_code=400,
-                detail="Invalid signal_type"
-            )
-        query = query.filter(Signal.signal_type == normalized_type)
-
-    signals = query.order_by(
-        Signal.created_at.desc()
-    ).limit(limit).all()
-
-    return {
-        "plan": user.plan,
-        "limit": limit,
-        "signals": [signal_public_data(item) for item in signals]
-    }
-
-
-@app.get("/api/early-entry")
-def early_entry_signals(
-    request: Request,
-    limit: int = 50,
-    db: Session = Depends(get_db)
-):
-    user = get_current_user(request, db)
-
-    limit = max(1, min(limit, 100))
-
-    if user.plan != "VIP" and user.role != "admin":
-        limit = min(limit, 3)
-
-    records = db.query(Signal).filter(
-        Signal.signal_type == "EARLY_ENTRY"
-    ).order_by(
-        Signal.created_at.desc()
-    ).limit(limit).all()
-
-    return {
-        "plan": user.plan,
-        "signals": [signal_public_data(item) for item in records]
-    }
-
-
-# =====================================================
-# SIGNAL HISTORY
-# =====================================================
-
-@app.get("/api/history")
-def signal_history(
-    request: Request,
-    limit: int = 100,
-    db: Session = Depends(get_db)
-):
-    user = get_current_user(request, db)
-
-    limit = max(1, min(limit, 200))
-
-    if user.plan != "VIP" and user.role != "admin":
-        limit = min(limit, 3)
-
-    records = db.query(Signal).order_by(
-        Signal.created_at.desc()
-    ).limit(limit).all()
-
-    return {
-        "plan": user.plan,
-        "history": [signal_public_data(item) for item in records]
-    }
-
-
-# =====================================================
-# NOTIFICATION HISTORY
-# =====================================================
-
-@app.get("/api/notifications/history")
-def notification_history(
-    request: Request,
-    db: Session = Depends(get_db)
-):
-    user = get_current_user(request, db)
-
-    records = db.query(NotificationLog).filter(
-        NotificationLog.user_id == user.id
-    ).order_by(
-        NotificationLog.created_at.desc()
-    ).limit(100).all()
-
-    return {
-        "notifications": [
-            {
-                "channel": item.channel,
-                "status": item.status,
-                "message": item.message,
-                "created_at": (
-                    item.created_at.isoformat()
-                    if item.created_at else None
-                )
-            }
-            for item in records
-        ]
-    }
-
-
-# =====================================================
-# ADMIN DASHBOARD OVERVIEW
-# =====================================================
-
-@app.get("/api/admin/overview")
-def admin_overview(
-    request: Request,
-    db: Session = Depends(get_db)
-):
-    require_admin(request, db)
-
-    total_users = db.query(User).count()
-    active_users = db.query(User).filter(
-        User.active.is_(True)
-    ).count()
-    vip_users = db.query(User).filter(
-        User.plan == "VIP"
-    ).count()
-    total_admins = db.query(User).filter(
-        User.role == "admin"
-    ).count()
-    total_signals = db.query(Signal).count()
-    total_notifications = db.query(NotificationLog).count()
-
-    return {
-        "total_users": total_users,
-        "active_users": active_users,
-        "free_users": total_users - vip_users,
-        "vip_users": vip_users,
-        "total_admins": total_admins,
-        "total_signals": total_signals,
-        "total_notifications": total_notifications,
-        "scanner_enabled": SCANNER_ENABLED,
-        "system_status": "ONLINE",
-        "execution_enabled": False
-    }
-
-
-# =====================================================
-# ADMIN USER MANAGEMENT
-# =====================================================
-
-@app.get("/api/admin/users")
-def admin_users(
-    request: Request,
-    db: Session = Depends(get_db)
-):
-    require_admin(request, db)
-
-    users = db.query(User).order_by(
-        User.created_at.desc()
-    ).limit(500).all()
-
-    return {
-        "users": [user_public_data(user) for user in users]
-    }
-
-
-@app.put("/api/admin/users/{user_id}/plan")
-def admin_update_plan(
-    user_id: int,
-    data: PlanUpdate,
-    request: Request,
-    db: Session = Depends(get_db)
-):
-    require_admin(request, db)
-
-    plan = data.plan.upper()
-
-    if plan not in ("FREE", "VIP"):
-        raise HTTPException(
-            status_code=400,
-            detail="Plan must be FREE or VIP"
-        )
-
-    user = db.query(User).filter(User.id == user_id).first()
-
-    if not user:
-        raise HTTPException(status_code=404, detail="User not found")
-
-    if user.role == "admin" and plan != "VIP":
-        raise HTTPException(
-            status_code=400,
-            detail="Admin accounts must retain VIP access"
-        )
-
-    user.plan = plan
-    db.commit()
-
-    return {
-        "status": "updated",
-        "user": user_public_data(user)
-    }
-
-
-@app.put("/api/admin/users/{user_id}/active")
-def admin_update_active(
-    user_id: int,
-    data: ActiveUpdate,
-    request: Request,
-    db: Session = Depends(get_db)
-):
-    admin = require_admin(request, db)
-
-    user = db.query(User).filter(User.id == user_id).first()
-
-    if not user:
-        raise HTTPException(status_code=404, detail="User not found")
-
-    if user.id == admin.id:
-        raise HTTPException(
-            status_code=400,
-            detail="You cannot disable your own admin account"
-        )
-
-    user.active = data.active
-    db.commit()
-
-    return {
-        "status": "updated",
-        "user": user_public_data(user)
-    }
-
-
-# =====================================================
-# ADMIN NOTIFICATION LOGS
-# =====================================================
-
-@app.get("/api/admin/logs")
-def admin_logs(
-    request: Request,
-    limit: int = 100,
-    db: Session = Depends(get_db)
-):
-    require_admin(request, db)
-
-    limit = max(1, min(limit, 500))
-
-    records = db.query(NotificationLog).order_by(
-        NotificationLog.created_at.desc()
-    ).limit(limit).all()
-
-    return {
-        "logs": [
-            {
-                "id": item.id,
-                "user_id": item.user_id,
-                "signal_key": item.signal_key,
-                "channel": item.channel,
-                "status": item.status,
-                "message": item.message,
-                "created_at": (
-                    item.created_at.isoformat()
-                    if item.created_at else None
-                )
-            }
-            for item in records
-        ]
-    }
-
-
-# =====================================================
-# SYSTEM HEALTH
-# =====================================================
-
-@app.get("/api/health")
-def health():
-    now = datetime.now(timezone.utc)
-
-    return {
-        "status": "online",
-        "name": PRODUCT_NAME,
-        "version": APP_VERSION,
-        "utc": now.isoformat(),
-        "timeframe": TIMEFRAME,
-        "pairs_monitored": len(PAIRS),
-        "execution_enabled": False,
-        "trading_execution": "DISABLED",
-        "mode": "ANALYSIS ONLY",
-        "data_source": "Yahoo Finance",
-        "scanner_enabled": SCANNER_ENABLED
-    }
-
-
-@app.get("/api/info")
-def system_info():
-    return {
-        "product": PRODUCT_NAME,
-        "version": APP_VERSION,
-        "pairs": list(PAIRS.keys()),
-        "total_pairs": len(PAIRS),
-        "timeframe": TIMEFRAME,
-        "scanner": "ACTIVE" if SCANNER_ENABLED else "DISABLED",
-        "execution": "DISABLED",
-        "mode": "INDEPENDENT SIGNAL GENERATION",
-        "market_data": "Yahoo Finance",
-        "timezone": "Africa/Lagos",
-        "membership": ["FREE", "VIP"],
-        "notifications": ["WHATSAPP", "TELEGRAM"],
-        "pages": [
-            "/login",
-            "/dashboard",
-            "/scanner",
-            "/early-entry",
-            "/notifications",
-            "/users",
-            "/admin"
-        ]
-    }
-
-
-@app.get("/api")
-def api_status():
-    return {
-        "message": f"{PRODUCT_NAME} API is running",
-        "status": "online",
-        "version": APP_VERSION,
-        "execution_enabled": False
-    }
+def b
