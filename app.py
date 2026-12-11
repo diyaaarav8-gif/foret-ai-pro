@@ -40,8 +40,8 @@ from scanner import scan_all, PAIRS, TIMEFRAME
 # FOREX AI PRO V4.2.0
 # =====================================================
 
-APP_VERSION = "4.2.0"
-PRODUCT_NAME = "FOREX AI PRO V4.2"
+APP_VERSION = "4.3.0"
+PRODUCT_NAME = "FOREX AI PRO V4.3"
 
 BASE_DIR = Path(__file__).resolve().parent
 TEMPLATES_DIR = BASE_DIR / "templates"
@@ -817,6 +817,12 @@ def notifications_page(request: Request, db: Session = Depends(get_db)):
     return page_response("notifications.html")
 
 
+@app.get("/history")
+def history_page(request: Request, db: Session = Depends(get_db)):
+    page_user(request, db)
+    return page_response("history.html")
+
+
 @app.get("/users")
 def users_page(request: Request, db: Session = Depends(get_db)):
     page_admin(request, db)
@@ -1473,7 +1479,7 @@ def system_info():
     return {
         "product": PRODUCT_NAME,
         "version": APP_VERSION,
-        "pairs": list(PAIRS.keys()),
+        "pairs": list(PAIRS),
         "total_pairs": len(PAIRS),
         "timeframe": TIMEFRAME,
         "scanner": "ACTIVE" if SCANNER_ENABLED else "DISABLED",
@@ -1489,6 +1495,7 @@ def system_info():
             "/scanner",
             "/early-entry",
             "/notifications",
+            "/history",
             "/users",
             "/admin"
         ]

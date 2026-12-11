@@ -12,7 +12,7 @@ import pandas as pd
 import yfinance as yf
 
 
-APP_VERSION = "4.2.2"
+APP_VERSION = "4.3.0"
 
 TIMEFRAME = "15m"
 EARLY_TIMEFRAME = "5m"
