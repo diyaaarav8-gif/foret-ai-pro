@@ -1,21 +1,14 @@
-FOREX AI PRO V4.2 - BUILD PACKAGE
+FOREX AI PRO V5.0 — LUXURY BLACK & GOLD UPGRADE
+
+This ZIP is the coordinated upload package. Extract it and upload its contents to the root of your existing GitHub repository. Keep the templates/ folder structure.
 
 Included:
-- app.py (your existing FastAPI backend)
-- scanner.py (your existing scanner; unchanged)
-- requirements.txt
-- templates/login.html (new login page)
-- templates/dashboard.html (new responsive user dashboard)
-- Existing admin dashboard is intentionally not replaced. Keep your current admin HTML at templates/admin.html.
-- templates/users.html (admin users list)
+- app.py — existing FastAPI backend, updated V5.0 product version.
+- scanner.py — existing Forex scanner retained unchanged.
+- requirements.txt — existing dependencies.
+- templates/ — separate login, dashboard, scanner, early-entry, history, notifications, users, and admin pages, restyled black and gold.
+- README_V5_BLACK_GOLD.txt — deployment notes and feature limitations.
 
-Run locally:
-1. Install Python 3.11+.
-2. Run: pip install -r requirements.txt
-3. Set ADMIN_EMAIL to the email address that should become admin.
-4. Set a permanent SECRET_KEY in your hosting environment.
-5. Run: uvicorn app:app --host 0.0.0.0 --port 8000
+Before deploying, back up your database. Do not delete or reset it. Keep your existing environment variables and configure a permanent SECRET_KEY and ADMIN_EMAIL.
 
-The app uses SQLite by default. Scanner execution is analysis-only; no broker orders are placed.
-
-Note: Other page routes already present in app.py (/scanner, /early-entry, /notifications) still need their individual HTML templates in a later build stage. Keep your existing admin dashboard file unchanged at templates/admin.html.
+The existing one-account-one-active-session rule and analysis-only scanner are retained. This package does not yet activate face/liveness verification, email OTP password recovery, payment processing, a full AI support agent, or complete WhatsApp/Telegram onboarding. Those require provider configuration and further implementation/testing. Automatic broker trade execution remains disabled.

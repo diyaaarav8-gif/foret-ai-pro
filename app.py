@@ -29,7 +29,8 @@ from sqlalchemy import (
     DateTime,
     Text,
     ForeignKey,
-    distinct
+    distinct,
+    inspect as sqlalchemy_inspect
 )
 from sqlalchemy.orm import declarative_base, sessionmaker, Session
 
@@ -40,8 +41,8 @@ from scanner import scan_all, PAIRS, TIMEFRAME
 # FOREX AI PRO V4.2.0
 # =====================================================
 
-APP_VERSION = "4.3.1"
-PRODUCT_NAME = "FOREX AI PRO V4.3"
+APP_VERSION = "5.0.0"
+PRODUCT_NAME = "FOREX AI PRO V5.0"
 
 BASE_DIR = Path(__file__).resolve().parent
 TEMPLATES_DIR = BASE_DIR / "templates"
@@ -124,6 +125,8 @@ class User(Base):
     role = Column(String(20), default="user", nullable=False)
     plan = Column(String(20), default="FREE", nullable=False)
     active = Column(Boolean, default=True, nullable=False)
+    # Server-side single-device session token; NULL means no active login.
+    session_token = Column(String(128), nullable=True, index=True)
 
     whatsapp_phone = Column(String(40), nullable=True)
     whatsapp_enabled = Column(Boolean, default=False)
@@ -183,6 +186,20 @@ def utc_now():
 def initialize_database():
     Base.metadata.create_all(bind=engine)
 
+    # Safe additive migration for existing installations. This preserves all
+    # existing users, password hashes, membership data, and other records.
+    user_columns = {
+        column["name"]
+        for column in sqlalchemy_inspect(engine).get_columns("users")
+    }
+    if "session_token" not in user_columns:
+        with engine.begin() as connection:
+            connection.execute(
+                __import__("sqlalchemy").text(
+                    "ALTER TABLE users ADD COLUMN session_token VARCHAR(128)"
+                )
+            )
+
     if ADMIN_EMAIL:
         db = SessionLocal()
         try:
@@ -237,8 +254,10 @@ def verify_password(password, stored_hash):
 
 def get_current_user(request: Request, db: Session):
     user_id = request.session.get("user_id")
+    cookie_token = request.session.get("session_token")
 
-    if not user_id:
+    if not user_id or not cookie_token:
+        request.session.clear()
         raise HTTPException(status_code=401, detail="Please log in")
 
     user = db.query(User).filter(User.id == user_id).first()
@@ -250,7 +269,29 @@ def get_current_user(request: Request, db: Session):
             detail="Account unavailable"
         )
 
+    # The database token is authoritative. A login from any other browser or
+    # device replaces it, invalidating every older signed session cookie.
+    if not user.session_token or not hmac.compare_digest(
+        str(cookie_token), str(user.session_token)
+    ):
+        request.session.clear()
+        raise HTTPException(
+            status_code=401,
+            detail="Session expired because this account was signed in on another device. Please log in again."
+        )
+
     return user
+
+
+def establish_user_session(user: User, request: Request, db: Session):
+    """Replace the account's active session and sign in this browser."""
+    new_token = secrets.token_urlsafe(32)
+    user.session_token = new_token
+    db.commit()
+
+    request.session.clear()
+    request.session["user_id"] = user.id
+    request.session["session_token"] = new_token
 
 
 def require_admin(request: Request, db: Session):
@@ -907,8 +948,7 @@ def register(
         db.rollback()
         raise HTTPException(status_code=409, detail="Could not create account")
 
-    request.session.clear()
-    request.session["user_id"] = user.id
+    establish_user_session(user, request, db)
 
     return {
         "status": "registered",
@@ -942,8 +982,7 @@ def login(
             detail="Account is disabled"
         )
 
-    request.session.clear()
-    request.session["user_id"] = user.id
+    establish_user_session(user, request, db)
 
     return {
         "status": "logged_in",
@@ -952,7 +991,22 @@ def login(
 
 
 @app.post("/api/logout")
-def logout(request: Request):
+def logout(
+    request: Request,
+    db: Session = Depends(get_db)
+):
+    user_id = request.session.get("user_id")
+    cookie_token = request.session.get("session_token")
+
+    # A stale device must never be able to revoke the newer device's session.
+    if user_id and cookie_token:
+        user = db.query(User).filter(User.id == user_id).first()
+        if user and user.session_token and hmac.compare_digest(
+            str(cookie_token), str(user.session_token)
+        ):
+            user.session_token = None
+            db.commit()
+
     request.session.clear()
     return {"status": "logged_out"}
 
