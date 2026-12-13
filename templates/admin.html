@@ -5,31 +5,30 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#090909">
-<title>FOREX AI PRO V5.0 | Dashboard</title>
+<title>FOREX AI PRO V5.0 | Admin</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#090909;color:#f5f1e8;font-family:Arial,sans-serif}
-header{background:#111;border-bottom:1px solid #b88a28;padding:16px;display:flex;justify-content:space-between;align-items:center}
+header{background:#111;padding:16px;border-bottom:1px solid #b88a28;display:flex;justify-content:space-between;align-items:center}
 .brand{font-weight:bold;color:#e7b944;font-size:19px}
-.menu{font-size:25px;background:none;border:0;color:#e7b944;cursor:pointer}
-nav{display:none;background:#151515;padding:12px;border-bottom:1px solid #333}
+.menu{background:none;border:0;color:#e7b944;font-size:25px;cursor:pointer}
+nav{display:none;background:#151515;padding:12px}
 nav.show{display:block}
-nav a{display:block;padding:13px;color:#f5f1e8;text-decoration:none;border-bottom:1px solid #292929}
+nav a{display:block;padding:13px;color:#eee;text-decoration:none;border-bottom:1px solid #333}
 nav a:hover{color:#e7b944}
-main{padding:16px;max-width:1000px;margin:auto}
+main{max-width:1100px;margin:auto;padding:16px}
 h2{color:#e7b944}
-.welcome{background:linear-gradient(135deg,#211b0d,#111);border:1px solid #8e6b22;border-radius:12px;padding:20px;margin-bottom:18px}
 .cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-.card{background:#151515;border:1px solid #393020;border-radius:10px;padding:17px;min-height:95px}
+.card,.panel{background:#151515;border:1px solid #393020;border-radius:10px;padding:17px;margin-bottom:15px}
 .card small{color:#aaa}
-.card strong{display:block;color:#e7b944;font-size:21px;margin-top:10px}
-.section{background:#151515;border:1px solid #393020;border-radius:10px;padding:16px;margin-top:18px}
-.btn{display:inline-block;background:#b88a28;color:#090909;text-decoration:none;padding:11px 15px;border-radius:6px;font-weight:bold;margin:5px 5px 5px 0}
+.card strong{display:block;color:#e7b944;font-size:22px;margin-top:10px}
+.btn{display:inline-block;background:#b88a28;color:#090909;padding:11px 15px;border-radius:6px;text-decoration:none;font-weight:bold;margin:5px 5px 5px 0}
 .btn.red{background:#a52b2b;color:white}
 .muted{color:#aaa;font-size:13px}
+.status{color:#e7b944;font-weight:bold}
 .table-wrap{overflow-x:auto}
 table{width:100%;border-collapse:collapse;font-size:13px}
-th,td{text-align:left;padding:11px 7px;border-bottom:1px solid #333}
+th,td{text-align:left;padding:11px 8px;border-bottom:1px solid #333}
 th{color:#e7b944}
 footer{text-align:center;color:#777;padding:25px;font-size:12px}
 @media(min-width:700px){.cards{grid-template-columns:repeat(4,minmax(0,1fr))}}
@@ -37,60 +36,62 @@ footer{text-align:center;color:#777;padding:25px;font-size:12px}
 </head>
 <body>
 <header>
- <div class="brand">FOREX AI PRO <span style="color:#f5f1e8">V5.0</span></div>
+ <div class="brand">FOREX AI PRO <span style="color:white">ADMIN V5.0</span></div>
  <button class="menu" type="button" onclick="toggleMenu()" aria-label="Open navigation">☰</button>
 </header>
 
 <nav id="navigation">
- <a href="/dashboard">Dashboard</a>
+ <a href="/dashboard">Member Dashboard</a>
+ <a href="/admin">Admin Control</a>
+ <a href="/users">User Management</a>
  <a href="/scanner">AI Scanner</a>
  <a href="/early-entry">Early Entry</a>
  <a href="/notifications">Notifications</a>
- <a href="/users">User Management</a>
- <a href="/admin">Admin Control</a>
  <a href="/logout">Logout</a>
 </nav>
 
 <main>
- <div class="welcome">
-  <p class="muted">WELCOME BACK</p>
-  <h2>{{ user.username if user and user.username else 'Member' }}</h2>
-  <p class="muted">Your forex analysis dashboard</p>
-  <a class="btn" href="/scanner">OPEN AI SCANNER</a>
- </div>
+ <h2>Administrator Control Centre</h2>
+ <p class="muted">Monitor your FOREX AI PRO platform and automatic market scanner.</p>
 
  <div class="cards">
   <div class="card">
-   <small>Membership Plan</small>
-   <strong>{{ user.plan if user and user.plan else 'FREE' }}</strong>
+   <small>Scanner Status</small>
+   <strong>{{ scanner_status|default('CHECK', true) }}</strong>
   </div>
   <div class="card">
-   <small>Account Status</small>
-   <strong>{{ 'ACTIVE' if user and user.active else 'CHECK' }}</strong>
+   <small>Total Users</small>
+   <strong>{{ total_users|default(0, true) }}</strong>
   </div>
   <div class="card">
-   <small>Market Scanner</small>
-   <strong>AI SCAN</strong>
+   <small>Total Signals</small>
+   <strong>{{ total_signals|default(0, true) }}</strong>
   </div>
   <div class="card">
-   <small>Analysis Timeframe</small>
-   <strong>15 MIN</strong>
+   <small>VIP Members</small>
+   <strong>{{ vip_users|default(0, true) }}</strong>
   </div>
  </div>
 
- <div class="section">
-  <h2>AI Market Scanner</h2>
-  <p class="muted">FOREX AI PRO analyses supported currency pairs and identifies potential trading opportunities. Signals are for analysis only. Trades are not executed automatically.</p>
+ <div class="panel">
+  <h2>Scanner Management</h2>
+  <p class="muted">The scanner analyses currency pairs automatically. It does not require manual signal generation.</p>
+  <p>Current status: <span class="status">{{ scanner_status|default('Status unavailable', true) }}</span></p>
   <a class="btn" href="/scanner">VIEW SCANNER</a>
-  <a class="btn red" href="/early-entry">EARLY ENTRY</a>
  </div>
 
- <div class="section">
-  <h2>Latest Signals</h2>
+ <div class="panel">
+  <h2>Membership Management</h2>
+  <p class="muted">Review registered accounts and manage VIP membership.</p>
+  <a class="btn" href="/users">MANAGE USERS</a>
+ </div>
+
+ <div class="panel">
+  <h2>Recent Signals</h2>
   <div class="table-wrap">
    <table>
     <thead>
-     <tr><th>PAIR</th><th>DIRECTION</th><th>ENTRY</th><th>STATUS</th></tr>
+     <tr><th>Pair</th><th>Direction</th><th>Entry</th><th>Status</th></tr>
     </thead>
     <tbody>
     {% if signals %}
@@ -103,21 +104,22 @@ footer{text-align:center;color:#777;padding:25px;font-size:12px}
       </tr>
      {% endfor %}
     {% else %}
-     <tr><td colspan="4" class="muted">No recent signals available.</td></tr>
+     <tr><td colspan="4" class="muted">No signals available.</td></tr>
     {% endif %}
     </tbody>
    </table>
   </div>
  </div>
 
- <div class="section">
-  <h2>Your Account</h2>
-  <p class="muted">Manage your account and view your notifications.</p>
+ <div class="panel">
+  <h2>Platform Navigation</h2>
   <a class="btn" href="/notifications">NOTIFICATIONS</a>
+  <a class="btn" href="/early-entry">EARLY ENTRY</a>
+  <a class="btn red" href="/logout">LOG OUT</a>
  </div>
 </main>
 
-<footer>FOREX AI PRO V5.0.0 · Market analysis only</footer>
+<footer>FOREX AI PRO V5.0.0 · Administrator Area</footer>
 
 <script>
 function toggleMenu(){
