@@ -1,14 +1,43 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>FOREX AI PRO</title>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#090909">
+<meta name="description" content="FOREX AI PRO - Forex market analysis and trading signals.">
+<title>FOREX AI PRO V5</title>
+<link rel="manifest" href="/manifest.json">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#090909;color:#f5f1e8;font-family:Arial,sans-serif;min-height:100vh;display:flex;align-items:center;justify-content:center;text-align:center;padding:20px}
+main{width:100%;max-width:440px}
+.logo{font-size:34px;font-weight:900;color:#d9b45b;letter-spacing:2px}
+.version{color:#aaa;font-size:12px;margin:8px 0 28px}
+h1{font-size:25px;margin-bottom:12px}
+p{color:#aaa;line-height:1.6;font-size:14px}
+a{display:block;padding:15px;margin:12px 0;border-radius:8px;text-decoration:none;font-weight:bold}
+.login{background:#d9b45b;color:#090909}
+.register{border:1px solid #d9b45b;color:#d9b45b}
+footer{margin-top:30px;color:#666;font-size:11px}
+</style>
 </head>
 <body>
-    <h1>FOREX AI PRO</h1>
-    <h2>Advanced Forex Trading Dashboard</h2>
-    <p>Your Forex AI PRO dashboard is now online.</p>
-    <p>Connecting major forex pairs...</p>
+<main>
+<div class="logo">FOREX AI PRO</div>
+<div class="version">VERSION 5.0</div>
+<h1>AI Forex Market Analysis</h1>
+<p>Monitor forex market opportunities with automated analysis, confirmed signals and early-entry updates.</p>
+<a class="login" href="/login">LOGIN TO YOUR ACCOUNT</a>
+<a class="register" href="/register">CREATE AN ACCOUNT</a>
+<footer>FOREX AI PRO V5 · Market analysis platform</footer>
+</main>
+<script>
+if("serviceWorker" in navigator){
+ window.addEventListener("load",()=>{
+  navigator.serviceWorker.register("/service-worker.js").catch(()=>{});
+ });
+}
+</script>
 </body>
 </html>
