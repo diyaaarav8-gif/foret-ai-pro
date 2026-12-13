@@ -12,7 +12,8 @@
 *{box-sizing:border-box}
 body{margin:0;background:#090909;color:#f5f1e8;font-family:Arial,sans-serif;min-height:100vh;display:flex;align-items:center;justify-content:center;text-align:center;padding:20px}
 main{width:100%;max-width:440px}
-.logo{font-size:34px;font-weight:900;color:#d9b45b;letter-spacing:2px}
+.brand-image{display:block;width:min(100%,300px);height:auto;max-height:300px;object-fit:contain;margin:0 auto 12px;border-radius:14px}
+.logo{font-size:30px;font-weight:900;color:#d9b45b;letter-spacing:2px}
 .version{color:#aaa;font-size:12px;margin:8px 0 28px}
 h1{font-size:25px;margin-bottom:12px}
 p{color:#aaa;line-height:1.6;font-size:14px}
@@ -24,6 +25,8 @@ footer{margin-top:30px;color:#666;font-size:11px}
 </head>
 <body>
 <main>
+<!-- The selected image is embedded below as Base64. -->
+<img class="brand-image" src="data:image/webp;base64,PASTE_THE_EMBEDDED_IMAGE_DATA_HERE" alt="FOREX AI PRO red bull and green bear trading badge">
 <div class="logo">FOREX AI PRO</div>
 <div class="version">VERSION 5.0</div>
 <h1>AI Forex Market Analysis</h1>
@@ -33,10 +36,12 @@ footer{margin-top:30px;color:#666;font-size:11px}
 <footer>FOREX AI PRO V5 · Market analysis platform</footer>
 </main>
 <script>
-if("serviceWorker" in navigator){
- window.addEventListener("load",()=>{
-  navigator.serviceWorker.register("/service-worker.js").catch(()=>{});
- });
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("/service-worker.js").catch(error => {
+      console.warn("Service worker registration failed:", error);
+    });
+  });
 }
 </script>
 </body>
