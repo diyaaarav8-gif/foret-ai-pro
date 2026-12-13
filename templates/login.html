@@ -4,312 +4,153 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="theme-color" content="#080d18">
-<title>FOREX AI PRO V4.2 | Login</title>
-
+<meta name="theme-color" content="#090909">
+<title>FOREX AI PRO | Login</title>
 <style>
-* {
-    box-sizing: border-box;
-}
-
-body {
-    margin: 0;
-    min-height: 100vh;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 20px;
-    background: #080d18;
-    color: #ffffff;
-    font-family: Arial, sans-serif;
-}
-
-.container {
-    width: 100%;
-    max-width: 420px;
-    padding: 35px 28px;
-    background: #111a2b;
-    border: 1px solid #26344c;
-    border-radius: 18px;
-    box-shadow: 0 15px 45px #0008;
-}
-
-.logo {
-    text-align: center;
-    font-size: 29px;
-    font-weight: bold;
-    color: #20d69b;
-    margin-bottom: 8px;
-}
-
-.subtitle {
-    text-align: center;
-    color: #9ba9bd;
-    font-size: 13px;
-    margin-bottom: 30px;
-}
-
-h2 {
-    text-align: center;
-    margin-bottom: 25px;
-}
-
-label {
-    display: block;
-    margin: 16px 0 8px;
-    color: #cbd5e1;
-    font-size: 14px;
-}
-
-input {
-    width: 100%;
-    padding: 14px;
-    border: 1px solid #34435c;
-    border-radius: 9px;
-    outline: none;
-    background: #091222;
-    color: white;
-    font-size: 15px;
-}
-
-input:focus {
-    border-color: #20d69b;
-}
-
-button {
-    width: 100%;
-    padding: 15px;
-    margin-top: 22px;
-    border: none;
-    border-radius: 9px;
-    background: #16bd88;
-    color: #06130f;
-    font-size: 16px;
-    font-weight: bold;
-    cursor: pointer;
-}
-
-button:disabled {
-    opacity: 0.6;
-    cursor: wait;
-}
-
-.switch {
-    text-align: center;
-    margin-top: 22px;
-    color: #aab7ca;
-    font-size: 14px;
-}
-
-.switch a {
-    color: #20d69b;
-    cursor: pointer;
-    text-decoration: none;
-}
-
-.message {
-    display: none;
-    padding: 12px;
-    margin-top: 15px;
-    border-radius: 8px;
-    font-size: 13px;
-    text-align: center;
-    overflow-wrap: anywhere;
-}
-
-.error {
-    display: block;
-    background: #451b27;
-    color: #ffb4c0;
-}
-
-.success {
-    display: block;
-    background: #123b30;
-    color: #8df3c9;
-}
-
-.footer {
-    text-align: center;
-    margin-top: 28px;
-    color: #718096;
-    font-size: 11px;
-}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:#090909;color:#f5f1e8;font-family:Arial,sans-serif;display:flex;align-items:center;justify-content:center;padding:20px}
+.container{width:100%;max-width:430px}
+.brand{text-align:center;margin-bottom:25px}
+.logo{font-size:30px;font-weight:900;color:#d9ad45;letter-spacing:1px}
+.logo span{color:#e34242}
+.subtitle{color:#999;font-size:12px;margin-top:7px}
+.card{background:#151515;border:1px solid #383027;border-radius:17px;padding:25px;box-shadow:0 12px 40px #0008}
+.tabs{display:flex;gap:8px;margin-bottom:22px}
+.tab{flex:1;padding:12px;border:1px solid #51432b;background:#101010;color:#aaa;border-radius:9px;font-weight:bold;cursor:pointer}
+.tab.active{background:#d5a83d;color:#111;border-color:#d5a83d}
+h2{font-size:22px;margin:0 0 7px}
+.description{color:#999;font-size:13px;margin-bottom:20px}
+label{display:block;font-size:12px;color:#d9ad45;margin:14px 0 7px}
+input{width:100%;padding:14px;background:#090909;border:1px solid #39332a;border-radius:9px;color:white;outline:none;font-size:14px}
+input:focus{border-color:#d9ad45}
+button.primary{width:100%;margin-top:20px;padding:15px;background:#d9ad45;border:0;border-radius:9px;font-weight:900;font-size:14px;cursor:pointer;color:#111}
+button.primary:disabled{opacity:.5;cursor:wait}
+.google{width:100%;margin-top:12px;padding:13px;background:#fff;color:#222;border:0;border-radius:9px;font-weight:bold;cursor:pointer}
+.divider{text-align:center;color:#777;font-size:12px;margin:17px 0}
+.message{display:none;margin-top:15px;padding:12px;border-radius:8px;font-size:13px;line-height:1.5}
+.message.error{display:block;background:#421b1b;color:#ffbaba}
+.message.success{display:block;background:#17351f;color:#a9efb7}
+.hidden{display:none!important}
+.footer{text-align:center;color:#777;font-size:11px;margin-top:20px}
+.note{font-size:11px;color:#999;line-height:1.6;margin-top:14px}
 </style>
 </head>
-
 <body>
-
 <div class="container">
+ <div class="brand">
+  <div class="logo">FOREX AI <span>PRO</span></div>
+  <div class="subtitle">SMART MARKET ANALYSIS · PREMIUM SIGNAL INTELLIGENCE</div>
+ </div>
 
-    <div class="logo">FOREX AI PRO</div>
-    <div class="subtitle">V4.2 · Intelligent Forex Analysis</div>
+ <div class="card">
+  <div class="tabs">
+   <button class="tab active" id="loginTab" type="button" onclick="showMode('login')">LOGIN</button>
+   <button class="tab" id="registerTab" type="button" onclick="showMode('register')">REGISTER</button>
+  </div>
 
-    <h2 id="formTitle">Welcome Back</h2>
+  <section id="loginSection">
+   <h2>Welcome Back</h2>
+   <div class="description">Sign in to your FOREX AI PRO account.</div>
+   <form id="loginForm">
+    <label for="loginUsername">Username or registered email</label>
+    <input id="loginUsername" name="username" autocomplete="username" required>
+    <label for="loginPassword">Password</label>
+    <input id="loginPassword" name="password" type="password" autocomplete="current-password" required>
+    <button class="primary" id="loginButton" type="submit">SIGN IN</button>
+   </form>
+  </section>
 
-    <form id="authForm">
+  <section id="registerSection" class="hidden">
+   <h2>Create Account</h2>
+   <div class="description">Register for your 3-day trial access.</div>
+   <form id="registerForm">
+    <label for="firstName">First name</label>
+    <input id="firstName" name="first_name" autocomplete="given-name" required>
+    <label for="lastName">Last name</label>
+    <input id="lastName" name="last_name" autocomplete="family-name" required>
+    <label for="newUsername">Choose a unique username</label>
+    <input id="newUsername" name="username" autocomplete="username" minlength="3" maxlength="30" required>
+    <label for="registerEmail">Google account email</label>
+    <input id="registerEmail" name="email" type="email" autocomplete="email" required>
+    <label for="registerPassword">Create password</label>
+    <input id="registerPassword" name="password" type="password" autocomplete="new-password" minlength="8" required>
+    <label for="referralCode">Referral code (optional)</label>
+    <input id="referralCode" name="referral_code" placeholder="Enter referral code">
+    <button class="primary" id="registerButton" type="submit">CREATE ACCOUNT</button>
+   </form>
+   <div class="note">Google account verification must be enforced by the server before an account is created. A typed email address alone does not prove Google account ownership.</div>
+  </section>
 
-        <label for="email">Email Address</label>
-        <input
-            type="email"
-            id="email"
-            placeholder="Enter your email"
-            autocomplete="email"
-            required
-        >
-
-        <label for="password">Password</label>
-        <input
-            type="password"
-            id="password"
-            placeholder="Enter your password"
-            autocomplete="current-password"
-            minlength="8"
-            required
-        >
-
-        <button type="submit" id="submitButton">
-            Sign In
-        </button>
-
-    </form>
-
-    <div id="message" class="message" role="status"></div>
-
-    <div class="switch">
-        <span id="switchText">Don't have an account?</span>
-        <a id="switchLink">Create Account</a>
-    </div>
-
-    <div class="footer">
-        FOREX AI PRO V4.2<br>
-        Analysis Only · Automated Trading Disabled
-    </div>
-
+  <div id="message" class="message" role="alert"></div>
+ </div>
+ <div class="footer">© 2026 FOREX AI PRO · All rights reserved</div>
 </div>
 
 <script>
-const form = document.getElementById("authForm");
-const title = document.getElementById("formTitle");
-const button = document.getElementById("submitButton");
-const switchText = document.getElementById("switchText");
-const switchLink = document.getElementById("switchLink");
-const message = document.getElementById("message");
-const passwordInput = document.getElementById("password");
+const messageBox=document.getElementById("message");
 
-let isRegister = false;
-
-function showMessage(text, type) {
-    message.textContent = text;
-    message.className = "message " + type;
+function showMessage(message,type="error"){
+ messageBox.textContent=message;
+ messageBox.className="message "+type;
 }
-
-switchLink.addEventListener("click", () => {
-    isRegister = !isRegister;
-
-    title.textContent = isRegister
-        ? "Create Account"
-        : "Welcome Back";
-
-    button.textContent = isRegister
-        ? "Create Account"
-        : "Sign In";
-
-    switchText.textContent = isRegister
-        ? "Already have an account?"
-        : "Don't have an account?";
-
-    switchLink.textContent = isRegister
-        ? "Sign In"
-        : "Create Account";
-
-    passwordInput.autocomplete = isRegister
-        ? "new-password"
-        : "current-password";
-
-    message.className = "message";
-    message.textContent = "";
+function clearMessage(){
+ messageBox.textContent="";
+ messageBox.className="message";
+}
+function showMode(mode){
+ clearMessage();
+ const login=mode==="login";
+ document.getElementById("loginSection").classList.toggle("hidden",!login);
+ document.getElementById("registerSection").classList.toggle("hidden",login);
+ document.getElementById("loginTab").classList.toggle("active",login);
+ document.getElementById("registerTab").classList.toggle("active",!login);
+}
+async function sendRequest(url,data,button){
+ button.disabled=true;
+ const oldText=button.textContent;
+ button.textContent="PLEASE WAIT...";
+ try{
+  const response=await fetch(url,{
+   method:"POST",
+   headers:{"Content-Type":"application/json"},
+   credentials:"same-origin",
+   body:JSON.stringify(data)
+  });
+  const result=await response.json().catch(()=>({}));
+  if(!response.ok){
+   throw new Error(result.detail||result.message||"Request failed. Please try again.");
+  }
+  showMessage(result.message||"Successful.","success");
+  if(result.redirect){
+   window.location.href=result.redirect;
+  }else{
+   window.location.href="/dashboard";
+  }
+ }catch(error){
+  showMessage(error.message||"Connection error. Please try again.");
+ }finally{
+  button.disabled=false;
+  button.textContent=oldText;
+ }
+}
+document.getElementById("loginForm").addEventListener("submit",function(event){
+ event.preventDefault();
+ const username=document.getElementById("loginUsername").value.trim();
+ const password=document.getElementById("loginPassword").value;
+ sendRequest("/api/login",{username:username,email:username,password:password},document.getElementById("loginButton"));
 });
-
-form.addEventListener("submit", async (event) => {
-    event.preventDefault();
-
-    const email = document.getElementById("email").value.trim();
-    const password = passwordInput.value;
-
-    if (isRegister && password.length < 8) {
-        showMessage(
-            "Password must contain at least 8 characters.",
-            "error"
-        );
-        return;
-    }
-
-    button.disabled = true;
-    button.textContent = "Please wait...";
-
-    message.className = "message";
-    message.textContent = "";
-
-    const endpoint = isRegister
-        ? "/api/register"
-        : "/api/login";
-
-    try {
-        const response = await fetch(endpoint, {
-            method: "POST",
-            headers: {
-                "Content-Type": "application/json"
-            },
-            credentials: "same-origin",
-            body: JSON.stringify({
-                email: email,
-                password: password
-            })
-        });
-
-        const data = await response.json();
-
-        if (!response.ok) {
-            let error = data.detail || "Something went wrong.";
-
-            if (Array.isArray(error)) {
-                error = error.map(item => item.msg).join(", ");
-            }
-
-            throw new Error(error);
-        }
-
-        showMessage(
-            isRegister
-                ? "Account created successfully!"
-                : "Login successful!",
-            "success"
-        );
-
-        const user = data.user;
-
-        if (!user) {
-            throw new Error("Account information was not returned.");
-        }
-
-        window.location.replace(
-            user.role === "admin"
-                ? "/admin"
-                : "/dashboard"
-        );
-
-    } catch (error) {
-        showMessage(error.message, "error");
-    } finally {
-        button.disabled = false;
-        button.textContent = isRegister
-            ? "Create Account"
-            : "Sign In";
-    }
+document.getElementById("registerForm").addEventListener("submit",function(event){
+ event.preventDefault();
+ const data={
+  first_name:document.getElementById("firstName").value.trim(),
+  last_name:document.getElementById("lastName").value.trim(),
+  username:document.getElementById("newUsername").value.trim(),
+  email:document.getElementById("registerEmail").value.trim(),
+  password:document.getElementById("registerPassword").value,
+  referral_code:document.getElementById("referralCode").value.trim()
+ };
+ sendRequest("/api/register",data,document.getElementById("registerButton"));
 });
 </script>
-
 </body>
 </html>
-
