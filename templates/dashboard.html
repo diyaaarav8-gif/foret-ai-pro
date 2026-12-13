@@ -5,7 +5,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#090909">
-<title>FOREX AI PRO V5.0</title>
+<title>FOREX AI PRO V5.0 | Dashboard</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#090909;color:#f5f1e8;font-family:Arial,sans-serif}
@@ -27,10 +27,10 @@ h2{color:#e7b944}
 .btn{display:inline-block;background:#b88a28;color:#090909;text-decoration:none;padding:11px 15px;border-radius:6px;font-weight:bold;margin:5px 5px 5px 0}
 .btn.red{background:#a52b2b;color:white}
 .muted{color:#aaa;font-size:13px}
+.table-wrap{overflow-x:auto}
 table{width:100%;border-collapse:collapse;font-size:13px}
 th,td{text-align:left;padding:11px 7px;border-bottom:1px solid #333}
 th{color:#e7b944}
-.table-wrap{overflow-x:auto}
 footer{text-align:center;color:#777;padding:25px;font-size:12px}
 @media(min-width:700px){.cards{grid-template-columns:repeat(4,minmax(0,1fr))}}
 </style>
@@ -38,16 +38,14 @@ footer{text-align:center;color:#777;padding:25px;font-size:12px}
 <body>
 <header>
  <div class="brand">FOREX AI PRO <span style="color:#f5f1e8">V5.0</span></div>
- <button class="menu" onclick="toggleMenu()" aria-label="Open navigation">☰</button>
+ <button class="menu" type="button" onclick="toggleMenu()" aria-label="Open navigation">☰</button>
 </header>
 
 <nav id="navigation">
  <a href="/dashboard">Dashboard</a>
  <a href="/scanner">AI Scanner</a>
  <a href="/early-entry">Early Entry</a>
- <a href="/history">Signal History</a>
  <a href="/notifications">Notifications</a>
- <a href="/settings">Account Settings</a>
  <a href="/users">User Management</a>
  <a href="/admin">Admin Control</a>
  <a href="/logout">Logout</a>
@@ -62,15 +60,27 @@ footer{text-align:center;color:#777;padding:25px;font-size:12px}
  </div>
 
  <div class="cards">
-  <div class="card"><small>Membership Plan</small><strong>{{ user.plan if user and user.plan else 'FREE' }}</strong></div>
-  <div class="card"><small>Account Status</small><strong>{{ 'ACTIVE' if user and user.active else 'CHECK' }}</strong></div>
-  <div class="card"><small>Market Scanner</small><strong>AI SCAN</strong></div>
-  <div class="card"><small>Analysis Timeframe</small><strong>15 MIN</strong></div>
+  <div class="card">
+   <small>Membership Plan</small>
+   <strong>{{ user.plan if user and user.plan else 'FREE' }}</strong>
+  </div>
+  <div class="card">
+   <small>Account Status</small>
+   <strong>{{ 'ACTIVE' if user and user.active else 'CHECK' }}</strong>
+  </div>
+  <div class="card">
+   <small>Market Scanner</small>
+   <strong>AI SCAN</strong>
+  </div>
+  <div class="card">
+   <small>Analysis Timeframe</small>
+   <strong>15 MIN</strong>
+  </div>
  </div>
 
  <div class="section">
   <h2>AI Market Scanner</h2>
-  <p class="muted">FOREX AI PRO analyses supported currency pairs and identifies potential trading opportunities. Signals are for analysis only; trades are not executed automatically.</p>
+  <p class="muted">FOREX AI PRO analyses supported currency pairs and identifies potential trading opportunities. Signals are for analysis only. Trades are not executed automatically.</p>
   <a class="btn" href="/scanner">VIEW SCANNER</a>
   <a class="btn red" href="/early-entry">EARLY ENTRY</a>
  </div>
@@ -79,31 +89,31 @@ footer{text-align:center;color:#777;padding:25px;font-size:12px}
   <h2>Latest Signals</h2>
   <div class="table-wrap">
    <table>
-    <thead><tr><th>PAIR</th><th>DIRECTION</th><th>ENTRY</th><th>STATUS</th></tr></thead>
+    <thead>
+     <tr><th>PAIR</th><th>DIRECTION</th><th>ENTRY</th><th>STATUS</th></tr>
+    </thead>
     <tbody>
     {% if signals %}
-      {% for signal in signals %}
+     {% for signal in signals %}
       <tr>
        <td>{{ signal.pair }}</td>
        <td>{{ signal.direction }}</td>
        <td>{{ signal.entry }}</td>
        <td>{{ signal.status }}</td>
       </tr>
-      {% endfor %}
+     {% endfor %}
     {% else %}
-      <tr><td colspan="4" class="muted">No recent signals available. Visit the AI Scanner for updates.</td></tr>
+     <tr><td colspan="4" class="muted">No recent signals available.</td></tr>
     {% endif %}
     </tbody>
    </table>
   </div>
-  <a class="btn" href="/history">VIEW SIGNAL HISTORY</a>
  </div>
 
  <div class="section">
   <h2>Your Account</h2>
-  <p class="muted">Manage your membership, notifications and referral information.</p>
+  <p class="muted">Manage your account and view your notifications.</p>
   <a class="btn" href="/notifications">NOTIFICATIONS</a>
-  <a class="btn" href="/settings">SETTINGS</a>
  </div>
 </main>
 
