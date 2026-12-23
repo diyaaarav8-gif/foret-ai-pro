@@ -82,6 +82,14 @@ class OptionsCoreTests(unittest.TestCase):
             user_confirmed=True, broker_connected=True, risk_checks_passed=True
         ))
 
+    def test_execution_rejects_holding_period_over_five_minutes(self):
+        self.assertFalse(execution_permitted(
+            user_confirmed=True,
+            broker_connected=True,
+            risk_checks_passed=True,
+            requested_duration_seconds=301,
+        ))
+
     def test_provider_registry_starts_without_live_data(self):
         registry = ProviderRegistry()
         state = registry.readiness()
