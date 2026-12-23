@@ -25,12 +25,13 @@ from starlette.middleware.sessions import SessionMiddleware
 from pydantic import BaseModel, Field, EmailStr
 
 from sqlalchemy import (
-    create_engine, Column, Integer, String, Boolean,
+    create_engine, Column, Integer, String, Boolean, Float,
     DateTime, Text, ForeignKey, distinct, inspect, text, or_
 )
 from sqlalchemy.orm import declarative_base, sessionmaker, Session
 
 from scanner import scan_all, PAIRS, TIMEFRAME
+from trade_rules import MAX_TRADE_DURATION_SECONDS, trade_exit_deadline
 
 
 # =====================================================
@@ -172,6 +173,95 @@ class Signal(Base):
     outcome_note = Column(Text, nullable=True)
 
     created_at = Column(DateTime, default=datetime.utcnow, index=True)
+
+
+class OTCOptionContractRecord(Base):
+    """Persistent identity and contract terms for verified OTC options."""
+    __tablename__ = "otc_option_contracts"
+
+    id = Column(Integer, primary_key=True, index=True)
+    contract_id = Column(String(160), unique=True, nullable=False, index=True)
+    provider = Column(String(100), nullable=False)
+    underlying = Column(String(12), nullable=False, index=True)
+    option_type = Column(String(8), nullable=False)
+    strike = Column(Float, nullable=False)
+    expiry = Column(DateTime(timezone=True), nullable=False, index=True)
+    notional = Column(Float, nullable=False)
+    quote_currency = Column(String(12), default="USD", nullable=False)
+    active = Column(Boolean, default=True, nullable=False)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+
+class OTCOptionQuoteSnapshot(Base):
+    """Immutable quote snapshots; never overwrite historical quote evidence."""
+    __tablename__ = "otc_option_quote_snapshots"
+
+    id = Column(Integer, primary_key=True, index=True)
+    contract_id = Column(
+        String(160),
+        ForeignKey("otc_option_contracts.contract_id"),
+        nullable=False,
+        index=True
+    )
+    bid = Column(Float, nullable=False)
+    ask = Column(Float, nullable=False)
+    source = Column(String(100), nullable=False)
+    observed_at = Column(DateTime(timezone=True), nullable=False, index=True)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+
+class OTCOptionSignalRecord(Base):
+    """Contract-specific signal with the exact quote and risk levels used."""
+    __tablename__ = "otc_option_signals"
+
+    id = Column(Integer, primary_key=True, index=True)
+    signal_key = Column(String(200), unique=True, nullable=False, index=True)
+    contract_id = Column(
+        String(160),
+        ForeignKey("otc_option_contracts.contract_id"),
+        nullable=False,
+        index=True
+    )
+    action = Column(String(20), nullable=False)  # BUY_CALL / BUY_PUT / WAIT
+    confidence = Column(Float, nullable=True)
+    quote_snapshot_id = Column(
+        Integer,
+        ForeignKey("otc_option_quote_snapshots.id"),
+        nullable=True
+    )
+    entry_premium = Column(Float, nullable=True)
+    target_premium = Column(Float, nullable=True)
+    invalidation_premium = Column(Float, nullable=True)
+    rationale = Column(Text, nullable=True)
+    status = Column(String(20), default="PENDING", nullable=False)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False, index=True)
+
+
+class PaperOptionTrade(Base):
+    """Paper-only trade ledger. No broker order fields or credentials."""
+    __tablename__ = "paper_option_trades"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    signal_id = Column(
+        Integer,
+        ForeignKey("otc_option_signals.id"),
+        nullable=True
+    )
+    contract_id = Column(
+        String(160),
+        ForeignKey("otc_option_contracts.contract_id"),
+        nullable=False,
+        index=True
+    )
+    side = Column(String(12), nullable=False)  # BUY only in initial paper mode
+    quantity = Column(Float, nullable=False)
+    entry_premium = Column(Float, nullable=False)
+    exit_premium = Column(Float, nullable=True)
+    estimated_pnl = Column(Float, nullable=True)
+    state = Column(String(20), default="OPEN", nullable=False)
+    opened_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    closed_at = Column(DateTime, nullable=True)
 
 
 class NotificationLog(Base):
@@ -2593,3 +2683,151 @@ def api_status():
         "version": APP_VERSION,
         "execution_enabled": False
     }
+
+
+# =====================================================
+# OTC FX OPTIONS FOUNDATION ROUTES
+# =====================================================
+# These routes intentionally expose no live option prices and no order
+# submission. They keep the existing account/session controls in force.
+from execution_control import status as otc_execution_status
+from execution_control import emergency_disconnect as otc_emergency_disconnect
+from otc_provider import provider_readiness as otc_provider_readiness
+
+
+@app.get("/otc-options")
+def otc_options_page(request: Request, db: Session = Depends(get_db)):
+    user = get_current_user(request, db)
+    return page_response(
+        "otc_options.html",
+        request,
+        {"user": user_public_data(user)}
+    )
+
+
+@app.get("/api/otc/status")
+def otc_options_status(request: Request, db: Session = Depends(get_db)):
+    user = get_current_user(request, db)
+    return {
+        "product": "FOREX OPTIONS AI PRO — OTC",
+        "market": "OTC FX vanilla options",
+        "user": user_public_data(user),
+        "provider": otc_provider_readiness(),
+        "contracts_available": db.query(OTCOptionContractRecord).filter(
+            OTCOptionContractRecord.active == True
+        ).count(),
+        "stored_quote_snapshots": db.query(OTCOptionQuoteSnapshot).count(),
+        "stored_signals": db.query(OTCOptionSignalRecord).count(),
+        "signals": {
+            "available": False,
+            "reason": "Signal generation stays disabled until an approved provider supplies fresh, real contract-level quotes and the options strategy passes validation."
+        },
+        "execution": otc_execution_status(),
+        "trade_limits": {
+            "maximum_holding_seconds": MAX_TRADE_DURATION_SECONDS,
+            "maximum_holding_minutes": MAX_TRADE_DURATION_SECONDS // 60,
+            "note": "Every trade must be exited no later than five minutes after entry, or earlier if the option contract expires first. A live broker close scheduler is not yet connected."
+        },
+        "mode": "FOUNDATION_ONLY"
+    }
+
+
+@app.get("/api/otc/contracts")
+def otc_contracts(request: Request, db: Session = Depends(get_db)):
+    user = get_current_user(request, db)
+    records = db.query(OTCOptionContractRecord).filter(
+        OTCOptionContractRecord.active == True
+    ).order_by(OTCOptionContractRecord.expiry.asc()).limit(200).all()
+    return {
+        "contracts": [
+            {
+                "contract_id": item.contract_id,
+                "provider": item.provider,
+                "underlying": item.underlying,
+                "option_type": item.option_type,
+                "strike": item.strike,
+                "expiry": item.expiry.isoformat() if item.expiry else None,
+                "notional": item.notional,
+                "quote_currency": item.quote_currency,
+            }
+            for item in records
+        ],
+        "count": len(records),
+        "live_data_connected": False,
+        "note": "Only verified provider contracts may be stored here."
+    }
+
+
+@app.get("/api/otc/signals")
+def otc_signal_history(request: Request, db: Session = Depends(get_db)):
+    user = get_current_user(request, db)
+    records = db.query(OTCOptionSignalRecord).order_by(
+        OTCOptionSignalRecord.created_at.desc()
+    ).limit(100).all()
+    return {
+        "signals": [
+            {
+                "signal_key": item.signal_key,
+                "contract_id": item.contract_id,
+                "action": item.action,
+                "confidence": item.confidence,
+                "entry_premium": item.entry_premium,
+                "target_premium": item.target_premium,
+                "invalidation_premium": item.invalidation_premium,
+                "status": item.status,
+                "created_at": item.created_at.isoformat() if item.created_at else None,
+            }
+            for item in records
+        ],
+        "count": len(records),
+        "note": "No signal is published until live contract quotes pass validation."
+    }
+
+
+@app.get("/api/otc/paper-trades")
+def otc_paper_trades(request: Request, db: Session = Depends(get_db)):
+    user = get_current_user(request, db)
+    records = db.query(PaperOptionTrade).filter(
+        PaperOptionTrade.user_id == user.id
+    ).order_by(PaperOptionTrade.opened_at.desc()).limit(100).all()
+    return {
+        "trades": [
+            {
+                "id": item.id,
+                "contract_id": item.contract_id,
+                "side": item.side,
+                "quantity": item.quantity,
+                "entry_premium": item.entry_premium,
+                "exit_premium": item.exit_premium,
+                "estimated_pnl": item.estimated_pnl,
+                "state": item.state,
+                "opened_at": item.opened_at.isoformat() if item.opened_at else None,
+                "closed_at": item.closed_at.isoformat() if item.closed_at else None,
+            }
+            for item in records
+        ],
+        "count": len(records),
+        "note": "Paper-trade records only; no real broker orders are placed."
+    }
+
+
+@app.post("/api/otc/execution/disconnect")
+def otc_execution_disconnect(request: Request, db: Session = Depends(get_db)):
+    user = get_current_user(request, db)
+    state = otc_emergency_disconnect(
+        actor=f"user:{user.id}:{user.role}"
+    )
+    return {
+        "status": "disconnected",
+        "message": "Automatic broker execution is blocked.",
+        "execution": state
+    }
+
+
+@app.post("/api/otc/execution/enable")
+def otc_execution_enable(request: Request, db: Session = Depends(get_db)):
+    user = get_current_user(request, db)
+    raise HTTPException(
+        status_code=409,
+        detail="Automatic execution is unavailable. A verified, approved OTC broker adapter has not been installed. Manual trading and signal-only mode remain separate."
+    )
