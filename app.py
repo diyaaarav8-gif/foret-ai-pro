@@ -2712,12 +2712,96 @@ def otc_options_status(request: Request, db: Session = Depends(get_db)):
         "market": "OTC FX vanilla options",
         "user": user_public_data(user),
         "provider": otc_provider_readiness(),
+        "contracts_available": db.query(OTCOptionContractRecord).filter(
+            OTCOptionContractRecord.active == True
+        ).count(),
+        "stored_quote_snapshots": db.query(OTCOptionQuoteSnapshot).count(),
+        "stored_signals": db.query(OTCOptionSignalRecord).count(),
         "signals": {
             "available": False,
             "reason": "Signal generation stays disabled until an approved provider supplies fresh, real contract-level quotes and the options strategy passes validation."
         },
         "execution": otc_execution_status(),
         "mode": "FOUNDATION_ONLY"
+    }
+
+
+@app.get("/api/otc/contracts")
+def otc_contracts(request: Request, db: Session = Depends(get_db)):
+    user = get_current_user(request, db)
+    records = db.query(OTCOptionContractRecord).filter(
+        OTCOptionContractRecord.active == True
+    ).order_by(OTCOptionContractRecord.expiry.asc()).limit(200).all()
+    return {
+        "contracts": [
+            {
+                "contract_id": item.contract_id,
+                "provider": item.provider,
+                "underlying": item.underlying,
+                "option_type": item.option_type,
+                "strike": item.strike,
+                "expiry": item.expiry.isoformat() if item.expiry else None,
+                "notional": item.notional,
+                "quote_currency": item.quote_currency,
+            }
+            for item in records
+        ],
+        "count": len(records),
+        "live_data_connected": False,
+        "note": "Only verified provider contracts may be stored here."
+    }
+
+
+@app.get("/api/otc/signals")
+def otc_signal_history(request: Request, db: Session = Depends(get_db)):
+    user = get_current_user(request, db)
+    records = db.query(OTCOptionSignalRecord).order_by(
+        OTCOptionSignalRecord.created_at.desc()
+    ).limit(100).all()
+    return {
+        "signals": [
+            {
+                "signal_key": item.signal_key,
+                "contract_id": item.contract_id,
+                "action": item.action,
+                "confidence": item.confidence,
+                "entry_premium": item.entry_premium,
+                "target_premium": item.target_premium,
+                "invalidation_premium": item.invalidation_premium,
+                "status": item.status,
+                "created_at": item.created_at.isoformat() if item.created_at else None,
+            }
+            for item in records
+        ],
+        "count": len(records),
+        "note": "No signal is published until live contract quotes pass validation."
+    }
+
+
+@app.get("/api/otc/paper-trades")
+def otc_paper_trades(request: Request, db: Session = Depends(get_db)):
+    user = get_current_user(request, db)
+    records = db.query(PaperOptionTrade).filter(
+        PaperOptionTrade.user_id == user.id
+    ).order_by(PaperOptionTrade.opened_at.desc()).limit(100).all()
+    return {
+        "trades": [
+            {
+                "id": item.id,
+                "contract_id": item.contract_id,
+                "side": item.side,
+                "quantity": item.quantity,
+                "entry_premium": item.entry_premium,
+                "exit_premium": item.exit_premium,
+                "estimated_pnl": item.estimated_pnl,
+                "state": item.state,
+                "opened_at": item.opened_at.isoformat() if item.opened_at else None,
+                "closed_at": item.closed_at.isoformat() if item.closed_at else None,
+            }
+            for item in records
+        ],
+        "count": len(records),
+        "note": "Paper-trade records only; no real broker orders are placed."
     }
 
 
