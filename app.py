@@ -2593,3 +2593,66 @@ def api_status():
         "version": APP_VERSION,
         "execution_enabled": False
     }
+
+
+# =====================================================
+# OTC FX OPTIONS FOUNDATION ROUTES
+# =====================================================
+# These routes intentionally expose no live option prices and no order
+# submission. They keep the existing account/session controls in force.
+from execution_control import status as otc_execution_status
+from execution_control import emergency_disconnect as otc_emergency_disconnect
+
+
+@app.get("/otc-options")
+def otc_options_page(request: Request, db: Session = Depends(get_db)):
+    user = get_current_user(request, db)
+    return page_response(
+        "otc_options.html",
+        request,
+        {"user": user_public_data(user)}
+    )
+
+
+@app.get("/api/otc/status")
+def otc_options_status(request: Request, db: Session = Depends(get_db)):
+    user = get_current_user(request, db)
+    return {
+        "product": "FOREX OPTIONS AI PRO — OTC",
+        "market": "OTC FX vanilla options",
+        "user": user_public_data(user),
+        "provider": {
+            "name": None,
+            "connected": False,
+            "contract_level_quotes": False,
+            "status": "NOT_CONFIGURED"
+        },
+        "signals": {
+            "available": False,
+            "reason": "A verified OTC provider feed with real contract-level quotes is not connected."
+        },
+        "execution": otc_execution_status(),
+        "mode": "FOUNDATION_ONLY"
+    }
+
+
+@app.post("/api/otc/execution/disconnect")
+def otc_execution_disconnect(request: Request, db: Session = Depends(get_db)):
+    user = get_current_user(request, db)
+    state = otc_emergency_disconnect(
+        actor=f"user:{user.id}:{user.role}"
+    )
+    return {
+        "status": "disconnected",
+        "message": "Automatic broker execution is blocked.",
+        "execution": state
+    }
+
+
+@app.post("/api/otc/execution/enable")
+def otc_execution_enable(request: Request, db: Session = Depends(get_db)):
+    user = get_current_user(request, db)
+    raise HTTPException(
+        status_code=409,
+        detail="Automatic execution is unavailable. A verified, approved OTC broker adapter has not been installed. Manual trading and signal-only mode remain separate."
+    )
