@@ -11,6 +11,8 @@ import os
 import threading
 from datetime import datetime, timezone
 
+from trade_rules import validate_trade_duration
+
 
 _lock = threading.RLock()
 _enabled = False
@@ -59,7 +61,12 @@ def emergency_disconnect(actor: str) -> dict:
 
 
 def execution_permitted(*, user_confirmed: bool, broker_connected: bool,
-                        risk_checks_passed: bool) -> bool:
+                        risk_checks_passed: bool,
+                        requested_duration_seconds: int = 300) -> bool:
+    try:
+        validate_trade_duration(requested_duration_seconds)
+    except ValueError:
+        return False
     with _lock:
         return bool(
             _enabled and not _emergency_stopped and user_confirmed
