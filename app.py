@@ -31,6 +31,7 @@ from sqlalchemy import (
 from sqlalchemy.orm import declarative_base, sessionmaker, Session
 
 from scanner import scan_all, PAIRS, TIMEFRAME
+from trade_rules import MAX_TRADE_DURATION_SECONDS, trade_exit_deadline
 
 
 # =====================================================
@@ -2722,6 +2723,11 @@ def otc_options_status(request: Request, db: Session = Depends(get_db)):
             "reason": "Signal generation stays disabled until an approved provider supplies fresh, real contract-level quotes and the options strategy passes validation."
         },
         "execution": otc_execution_status(),
+        "trade_limits": {
+            "maximum_holding_seconds": MAX_TRADE_DURATION_SECONDS,
+            "maximum_holding_minutes": MAX_TRADE_DURATION_SECONDS // 60,
+            "note": "Every trade must be exited no later than five minutes after entry, or earlier if the option contract expires first. A live broker close scheduler is not yet connected."
+        },
         "mode": "FOUNDATION_ONLY"
     }
 
