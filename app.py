@@ -2602,6 +2602,7 @@ def api_status():
 # submission. They keep the existing account/session controls in force.
 from execution_control import status as otc_execution_status
 from execution_control import emergency_disconnect as otc_emergency_disconnect
+from otc_provider import provider_readiness as otc_provider_readiness
 
 
 @app.get("/otc-options")
@@ -2621,15 +2622,10 @@ def otc_options_status(request: Request, db: Session = Depends(get_db)):
         "product": "FOREX OPTIONS AI PRO — OTC",
         "market": "OTC FX vanilla options",
         "user": user_public_data(user),
-        "provider": {
-            "name": None,
-            "connected": False,
-            "contract_level_quotes": False,
-            "status": "NOT_CONFIGURED"
-        },
+        "provider": otc_provider_readiness(),
         "signals": {
             "available": False,
-            "reason": "A verified OTC provider feed with real contract-level quotes is not connected."
+            "reason": "Signal generation stays disabled until an approved provider supplies fresh, real contract-level quotes and the options strategy passes validation."
         },
         "execution": otc_execution_status(),
         "mode": "FOUNDATION_ONLY"
