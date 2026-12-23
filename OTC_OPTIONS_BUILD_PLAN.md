@@ -6,7 +6,8 @@
 - Reject stale, malformed, mismatched and future-dated quotes.
 - Add Garman-Kohlhagen theoretical pricing and Greeks.
 - Keep theoretical model values clearly separate from executable provider quotes.
-- Add fail-closed execution control: automatic execution OFF after restart.
+- Add user-visible automatic trading ON/OFF controls and an emergency disconnect; the ON action must remain blocked until a verified, approved broker adapter is installed.
+- Enforce a strict maximum holding period of 300 seconds (five minutes), or earlier if the contract expires first. This is a holding-time cap, not a promise that a broker offers five-minute-expiry contracts.
 - No broker credentials, live quote feed or order-submission code is included.
 
 ## Milestone 2: App integration
@@ -28,10 +29,10 @@
 - Add encrypted credential storage or broker OAuth where supported.
 - Implement user-scoped broker sessions and permission checks.
 - Require explicit user confirmation per order.
-- Check quote freshness, spread, maximum premium, maximum loss, expiry,
+- Check quote freshness, spread, maximum premium, maximum loss, contract expiry, and the five-minute maximum holding deadline,
   duplicate orders and account limits before every order.
 - Provide administrator and account-holder emergency disconnect controls.
-- Automatic execution remains OFF by default and must fail closed on restart,
+- Automatic execution defaults OFF after restart, but the user can turn it ON or OFF whenever the approved broker integration is available. It must fail closed on restart,
   feed outage, broker disconnect, process error or failed risk check.
 
 ## Safety boundary
