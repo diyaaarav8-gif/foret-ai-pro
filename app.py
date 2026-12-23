@@ -25,7 +25,7 @@ from starlette.middleware.sessions import SessionMiddleware
 from pydantic import BaseModel, Field, EmailStr
 
 from sqlalchemy import (
-    create_engine, Column, Integer, String, Boolean,
+    create_engine, Column, Integer, String, Boolean, Float,
     DateTime, Text, ForeignKey, distinct, inspect, text, or_
 )
 from sqlalchemy.orm import declarative_base, sessionmaker, Session
@@ -172,6 +172,95 @@ class Signal(Base):
     outcome_note = Column(Text, nullable=True)
 
     created_at = Column(DateTime, default=datetime.utcnow, index=True)
+
+
+class OTCOptionContractRecord(Base):
+    """Persistent identity and contract terms for verified OTC options."""
+    __tablename__ = "otc_option_contracts"
+
+    id = Column(Integer, primary_key=True, index=True)
+    contract_id = Column(String(160), unique=True, nullable=False, index=True)
+    provider = Column(String(100), nullable=False)
+    underlying = Column(String(12), nullable=False, index=True)
+    option_type = Column(String(8), nullable=False)
+    strike = Column(Float, nullable=False)
+    expiry = Column(DateTime(timezone=True), nullable=False, index=True)
+    notional = Column(Float, nullable=False)
+    quote_currency = Column(String(12), default="USD", nullable=False)
+    active = Column(Boolean, default=True, nullable=False)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+
+class OTCOptionQuoteSnapshot(Base):
+    """Immutable quote snapshots; never overwrite historical quote evidence."""
+    __tablename__ = "otc_option_quote_snapshots"
+
+    id = Column(Integer, primary_key=True, index=True)
+    contract_id = Column(
+        String(160),
+        ForeignKey("otc_option_contracts.contract_id"),
+        nullable=False,
+        index=True
+    )
+    bid = Column(Float, nullable=False)
+    ask = Column(Float, nullable=False)
+    source = Column(String(100), nullable=False)
+    observed_at = Column(DateTime(timezone=True), nullable=False, index=True)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+
+class OTCOptionSignalRecord(Base):
+    """Contract-specific signal with the exact quote and risk levels used."""
+    __tablename__ = "otc_option_signals"
+
+    id = Column(Integer, primary_key=True, index=True)
+    signal_key = Column(String(200), unique=True, nullable=False, index=True)
+    contract_id = Column(
+        String(160),
+        ForeignKey("otc_option_contracts.contract_id"),
+        nullable=False,
+        index=True
+    )
+    action = Column(String(20), nullable=False)  # BUY_CALL / BUY_PUT / WAIT
+    confidence = Column(Float, nullable=True)
+    quote_snapshot_id = Column(
+        Integer,
+        ForeignKey("otc_option_quote_snapshots.id"),
+        nullable=True
+    )
+    entry_premium = Column(Float, nullable=True)
+    target_premium = Column(Float, nullable=True)
+    invalidation_premium = Column(Float, nullable=True)
+    rationale = Column(Text, nullable=True)
+    status = Column(String(20), default="PENDING", nullable=False)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False, index=True)
+
+
+class PaperOptionTrade(Base):
+    """Paper-only trade ledger. No broker order fields or credentials."""
+    __tablename__ = "paper_option_trades"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    signal_id = Column(
+        Integer,
+        ForeignKey("otc_option_signals.id"),
+        nullable=True
+    )
+    contract_id = Column(
+        String(160),
+        ForeignKey("otc_option_contracts.contract_id"),
+        nullable=False,
+        index=True
+    )
+    side = Column(String(12), nullable=False)  # BUY only in initial paper mode
+    quantity = Column(Float, nullable=False)
+    entry_premium = Column(Float, nullable=False)
+    exit_premium = Column(Float, nullable=True)
+    estimated_pnl = Column(Float, nullable=True)
+    state = Column(String(20), default="OPEN", nullable=False)
+    opened_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    closed_at = Column(DateTime, nullable=True)
 
 
 class NotificationLog(Base):
